@@ -88,5 +88,7 @@
   "error": "Can’t save. Allow site storage.",
   "rich": "It’s my treat tonight!",
   "gift": "Your cat brought a gift!",
-  "close": "Close"
+  "close": "Close",
+  "allCats": "All cats",
+  "unlock": "Unlocks at level #"
 }

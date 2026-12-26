@@ -88,5 +88,7 @@
   "error": "Sauvegarde impossible. Autorisez le stockage local.",
   "rich": "Ce soir, c’est moi qui invite !",
   "gift": "Votre chat vous offre un cadeau !",
-  "close": "Fermer"
+  "close": "Fermer",
+  "allCats": "Tous les chats",
+  "unlock": "Disponible au niveau #"
 }

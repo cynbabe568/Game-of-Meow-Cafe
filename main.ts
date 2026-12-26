@@ -64,6 +64,7 @@ const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
 const panel = $<HTMLDialogElement>("dialog"),
   bubble = $("#bubble"),
   out = $("output");
+const unlocks = { decor: 2, adoption: 3 } as const;
 const level = () => 1 + Math.floor(state.xp / 2);
 const owns = (i: number) => state.bond[i] >= 0;
 const has = (i: number) => i in state.places;
@@ -108,7 +109,7 @@ function catPosition(i: number, w: number, h: number) {
     Math.min(h * 0.87, h - (h <= 500 ? 85 : 134)) -
     8 -
     size / 2 -
-    (i > 1 ? size * 0.48 : 0);
+    (i > 1 && w > h ? size * 0.48 : 0);
   return [x, y, size];
 }
 function hud() {
@@ -260,20 +261,37 @@ function progress() {
   show(
     l.progress,
     `<h3>${lv(level())} · ⭐ ${l.reviews} ${state.reviews}</h3><meter max="2" value="${state.xp % 2}"></meter>
-<p>${lv(3)} · ${label(3)} / ${label(4)}<br>${lv(5)} · ${l.cats} + ${l.decor}</p>
+<p>${lv(unlocks.decor)} · ${l.decor}<br>${lv(unlocks.adoption)} · ${l.adopt}<br>${lv(3)} · ${label(3)} / ${label(4)}</p>
 ${recipes.map((r, i) => `<div class="row"><div>${label(i)}<small>${r.map((j) => l.items[j]).join(" + ")}</small></div>${gold(prices[i])}</div>`).join("")}`,
   );
 }
 function store(cats: boolean) {
+  const required = cats ? unlocks.adoption : unlocks.decor;
+  const locked = level() < required;
+  const lockText = "🔒 " + l.unlock.replace("#", String(required));
   const names = cats ? l.names : l.shop;
   show(
     cats ? l.cats : l.decor,
-    `<p>${gold(state.coins)} · ${level() < 5 ? "🔒 " + lv(5) : cats ? "♥" : l.drag}</p>` +
+    `<p>${gold(state.coins)} · ${locked ? lockText : cats ? "♥" : l.drag}</p>` +
       names
         .map((name, i) => {
           const price = (cats ? adoption : costs)[i];
           const owned = cats ? owns(i) : has(i);
-          return `<div class="row">${img(cats ? portrait(i) : furniture[i])}<div>${name}<small>${(cats ? l.traits : l.effects)[i]}</small></div>${owned ? (cats ? btn("cat:" + i, "♥ " + state.bond[i], true) : "✓") : btn((cats ? "adopt:" : "buy:") + i, (cats ? l.adopt + " " : "") + gold(price), true, level() < 5 || state.coins < price)}</div>`;
+          const action = (cats ? "adopt:" : "buy:") + i;
+          const purchase = locked
+            ? btn(action, "🔒 " + lv(required), false, true)
+            : btn(
+                action,
+                (cats ? l.adopt + " " : "") + gold(price),
+                true,
+                state.coins < price,
+              );
+          const control = owned
+            ? cats
+              ? btn("cat:" + i, "♥ " + state.bond[i], true)
+              : "✓"
+            : purchase;
+          return `<div class="row">${img(cats ? portrait(i) : furniture[i])}<div>${name}<small>${(cats ? l.traits : l.effects)[i]}</small>${locked && !owned ? gold(price) : ""}</div>${control}</div>`;
         })
         .join(""),
   );
@@ -287,7 +305,7 @@ function care(i: number, message = "") {
 <meter max="100" value="${state.bond[i]}"></meter>
 <p>${message || (state.bond[i] >= 30 ? l.story : "")}</p>
 <div class="actions">${btn("love:0", l.pet, true)}${btn("love:1", l.brush)}${btn("food", l.feed)}</div>
-<p>${btn("cats", l.cats)}</p>`,
+<p>${btn("cats", l.allCats)}</p>`,
   );
 }
 function love(n: number) {
@@ -408,7 +426,12 @@ document.addEventListener("click", (e) => {
     case "buy": {
       const cat = a === "adopt",
         price = (cat ? adoption : costs)[i];
-      if (level() < 5 || state.coins < price || (cat ? owns(i) : has(i))) break;
+      if (
+        level() < (cat ? unlocks.adoption : unlocks.decor) ||
+        state.coins < price ||
+        (cat ? owns(i) : has(i))
+      )
+        break;
       state.coins -= price;
       if (cat) {
         state.bond[i] = 0;
@@ -649,7 +672,7 @@ class Cafe extends Phaser.Scene {
       if (jump >= 0 && jump < 1) pose(cat, "happy", jump);
       else if (period() === 4) pose(cat, "sleep", t);
       else {
-        const direction = id % 2 ? -1 : 1;
+        const direction = id === 2 || id % 2 ? -1 : 1;
         const travel = Math.min(
           size * 0.68,
           this.scale.width * (this.scale.width <= 700 ? 0.032 : 0.055),

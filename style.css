@@ -550,3 +550,77 @@ nav button {
     white-space: nowrap;
   }
 }
+.row button:disabled {
+  color: #555453;
+  background: #e4e2df;
+  border-color: #96918c;
+  box-shadow: 0 2px #aaa39d;
+  opacity: 1;
+  font-size: 0.86rem;
+  padding: 7px 9px;
+  max-width: 45%;
+  text-wrap: balance;
+}
+
+/* Keep the entire board and its menu on the same side as the espresso machine. */
+@media (aspect-ratio > 1/1) {
+  body {
+    background-position: left center;
+  }
+  section {
+    left: max(3vw, 5.33dvh);
+    top: max(1dvh, calc(50% - max(25.8vw, 45.84dvh)));
+  }
+  header {
+    left: max(22vw, 38dvh);
+  }
+}
+@media (aspect-ratio > 1/1) and (max-width: 780px), (aspect-ratio > 21/9) {
+  section {
+    color: transparent;
+    text-shadow: none;
+  }
+  header {
+    left: 2%;
+  }
+}
+#counter {
+  top: 55%;
+  left: 24%;
+  border: 3px solid #502914;
+  background: #fff2c5;
+  box-shadow:
+    inset 0 0 0 2px #fff9ea,
+    0 4px #522613,
+    0 5px 10px #59280855;
+}
+@media (max-aspect-ratio: 1/1) {
+  body.playing #counter {
+    top: 56%;
+    left: 9.3dvh;
+  }
+}
+.row button:disabled:not(.primary) {
+  white-space: nowrap;
+  padding-inline: 6px;
+}
+@media (max-width: 700px) {
+  .row small {
+    font-size: 12px;
+    overflow-wrap: normal;
+  }
+  .row {
+    gap: 6px;
+  }
+  .row button:disabled:not(.primary) {
+    font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #counter {
+    font-size: 12px;
+    padding: 4px 6px;
+    min-height: 36px;
+    left: 24%;
+  }
+}

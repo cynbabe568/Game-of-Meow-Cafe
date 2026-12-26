@@ -29,7 +29,7 @@ Open Vite's **Network** address on a phone connected to the same Wi-Fi. Keep the
 
 1. Choose 简体中文, English, 日本語 or Français. Simplified Chinese is highlighted on first launch. Read the welcome card and open the café. Use ⚙️ to change languages or revisit the instructions.
 2. Start with 500 coins and one orange cat. Tap the guest, order bubble, menu board, counter button or coffee button. For the first Americano, select coffee beans and water, then serve. Tap ingredients again to undo. Mistakes cost nothing. Serve within 30 seconds for 11 extra coins including Marmalade’s bonus. Guests wait forever.
-3. Check the star button for recipes and progress. Every two orders gives a level at first. Desserts join the order pool at level 3. After eight orders, level 5 opens furniture and three additional adoptions.
+3. Check the star button for recipes and progress. Every two orders gives a level at first. After two orders, level 2 opens decorating. After four orders, level 3 unlocks desserts and all three additional adoptions. Your starter cat is available from the first day.
 4. Tap the cat or open the cat menu. Pet, brush or choose food. At 30 affection a memory unlocks, and at 60 the cat brings a gift. Sesame can attract a guest who tips 500. Snowball extends the quick-service window to 36 seconds. Mochi increases arrival rate.
 5. Buy a furnishing and drag it around the room. Each item can be purchased once. Leave space around characters to make dragging easier. Try a plant for extra tips or the piano for double experience.
 6. A day lasts five minutes of visible play. Noon brings quicker arrivals, afternoons favor desserts and evenings favor special visitors. Cats nap at night. There are no deadlines or daily chores.
@@ -45,13 +45,13 @@ npm run preview
 URL=http://localhost:4173 npm test
 ```
 
-The Playwright smoke test defaults to http://localhost:5173 and /usr/bin/chromium. Set CHROME to override the executable path. It uses a disposable browser context, checks narrow layouts in four languages, serves eight orders, tests care, adopts a cat, buys and drags a plant, and checks saved state on reload. It also runs a funded test save to exercise the other purchases and separate touch tests for every recipe.
+The Playwright smoke test defaults to http://localhost:5173 and /usr/bin/chromium. Set CHROME to override the executable path. It uses a disposable browser context, checks narrow layouts in four languages, serves eight orders, tests care, adopts a cat, buys and drags a plant, and checks saved state on reload. It checks the locked controls and purchase thresholds at levels 1, 2 and 3 in each language. It also runs a funded test save to exercise the other purchases and separate touch tests for every recipe.
 
 ## Development
 
 Phaser 3 renders the moving characters and furniture. TypeScript in main.ts handles the simulation, browser controls and saves. Character art comes from the supplied WebP pack. art.ts draws the furniture. public/cafe.webp is an AI-generated room illustration. Keep in-game text in locales/{zh,en,ja,fr}.json and preserve matching array order and # placeholders.
 
-This version serves one guest and one dish at a time. Level 5 is the last feature unlock. Later ideas include weather, more cat stories and events, outfits and photos, themes, staff, offline income and café expansions.
+This version serves one guest and one dish at a time. Level 3 is the last feature unlock. Later ideas include weather, more cat stories and events, outfits and photos, themes, staff, offline income and café expansions.
 
 ## Animation playtest
 
