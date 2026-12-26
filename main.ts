@@ -160,8 +160,10 @@ function hud() {
   ]
     .map(([a, icon, name]) => `<button data-a="${a}">${icon}${name}</button>`)
     .join("");
-  bubble.hidden = state.order < 0 || !state.opened;
-  bubble.innerHTML = state.order < 0 ? "" : label(state.order) + " ›";
+  bubble.hidden = !state.opened || (state.order < 0 && !scene?.customer);
+  bubble.innerHTML =
+    state.order < 0 ? l.thanks : label(state.order) + " ›";
+  bubble.dataset.a = state.order < 0 ? "" : "prep";
   scene?.positionBubble();
 }
 function btn(a: string, name: string, primary = false, disabled = false) {
@@ -522,7 +524,7 @@ class Cafe extends Phaser.Scene {
     if (!this.customer || bubble.hidden) return;
     const head =
       this.customer.getData("floor") - this.customer.getData("size") * 1.02;
-    bubble.style.left = this.seatX + pan + "px";
+    bubble.style.left = this.customer.x + pan + "px";
     bubble.style.top = Math.max(78, head - bubble.offsetHeight - 18) + "px";
   }
   enter(resume?: number) {
@@ -678,6 +680,11 @@ class Cafe extends Phaser.Scene {
         gtag.style.left = guest.x + pan + "px";
         gtag.style.top = guest.getData("floor") + 4 + "px";
       }
+    }
+    if (!guest) bubble.hidden = true;
+    else if (state.opened && !panel.open) {
+      bubble.hidden = false;
+      this.positionBubble();
     }
     if (arrowUntil > performance.now() && guest) {
       arrow.style.display = "";
