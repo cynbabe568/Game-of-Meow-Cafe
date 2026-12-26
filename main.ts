@@ -1,0 +1,707 @@
+import Phaser from "phaser";
+import { tailFrames, frames, portrait, pose, setup } from "./animation";
+import { readSave } from "./save";
+import { furniture } from "./art";
+import zh from "./locales/zh.json";
+import ja from "./locales/ja.json";
+import en from "./locales/en.json";
+import fr from "./locales/fr.json";
+const locales = { zh, en, ja, fr };
+type Lang = keyof typeof locales;
+const key = "meow-cafe-v1";
+const recipes = [
+  [0, 1],
+  [0, 2, 3],
+  [4, 2],
+  [5, 6, 7],
+  [2, 8, 9],
+];
+const prices = [20, 35, 40, 60, 50],
+  costs = [50, 150, 300, 500, 1000];
+const adoption = [0, 180, 260, 320];
+const dishes = ["☕", "🧋", "🍵", "🍰", "🍮"];
+const ingredients = [
+  "🫘",
+  "💧",
+  "🥛",
+  "🧊",
+  "🍃",
+  "🍓",
+  "🥣",
+  "🍰",
+  "🥚",
+  "🍬",
+];
+const state = {
+  lang: "zh" as Lang,
+  opened: false,
+  coins: 500,
+  xp: 0,
+  reviews: 0,
+  time: 0,
+  bond: [0, -1, -1, -1],
+  places: {} as Record<number, [number, number]>,
+  order: 0,
+  guest: 0,
+  age: 0,
+  wait: 0,
+};
+let chosen = false,
+  storage = true;
+try {
+  const data = localStorage.getItem(key);
+  const clean = data && readSave(data);
+  if (clean) {
+    Object.assign(state, clean);
+    chosen = true;
+  }
+} catch {
+  storage = false;
+}
+let l = locales[state.lang];
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
+  document.querySelector<T>(selector)!;
+const panel = $<HTMLDialogElement>("dialog"),
+  bubble = $("#bubble"),
+  out = $("output");
+const unlocks = { decor: 2, adoption: 3 } as const;
+const level = () => 1 + Math.floor(state.xp / 2);
+const owns = (i: number) => state.bond[i] >= 0;
+const has = (i: number) => i in state.places;
+const period = () => Math.floor(state.time / 60) % 5;
+const gold = (n: number) => `<i class="gold"></i>${n}`;
+const img = (src: string) => `<img alt="" src="${src}">`;
+const label = (i: number) => dishes[i] + " " + l.menu[i];
+const lv = (n: number) => l.level.replace("#", String(n));
+let scene: Cafe | undefined,
+  toastTimer = 0;
+function toast(message: string) {
+  out.hidden = false;
+  out.innerHTML = message;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (out.hidden = true), 3000);
+}
+function save() {
+  if (!chosen) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(state));
+    storage = true;
+  } catch {
+    if (storage) toast(l.error);
+    storage = false;
+  }
+}
+function layoutTags() {
+  const w = innerWidth,
+    h = innerHeight;
+  $("#tags").innerHTML = state.bond
+    .map((bond, i) => {
+      if (!state.opened || bond < 0) return "";
+      const [x, y, s] = catPosition(i, w, h);
+      return `<button class="tag" data-a="cat:${i}" style="top:${y + s / 2 + 2}px;left:${x}px">${l.names[i]} <b>♥ ${bond}</b></button>`;
+    })
+    .join("");
+}
+function catPosition(i: number, w: number, h: number) {
+  const size = 0.85 * Math.min(w * 0.21, h * 0.16, 156);
+  const x = w * [0.375, 0.625, 0.125, 0.875][i];
+  const y =
+    Math.min(h * 0.87, h - (h <= 500 ? 85 : 134)) -
+    8 -
+    size / 2 -
+    (i > 1 && w > h ? size * 0.48 : 0);
+  return [x, y, size];
+}
+function hud() {
+  document.body.classList.toggle("playing", state.opened);
+  $("#counter").innerHTML = "☕ " + l.orders + " ›";
+  $("section").onclick = prep;
+  $("section").title = l.orders;
+  layoutTags();
+  $("section").innerHTML =
+    l.title +
+    l.menu
+      .map(
+        (name, i) => `<div><span>${name}</span><span>${prices[i]}</span></div>`,
+      )
+      .join("");
+  document.title = l.title;
+  document.documentElement.lang = state.lang === "zh" ? "zh-Hans" : state.lang;
+  $("header").innerHTML =
+    `<button data-a="progress">${lv(level())}<meter min="0" max="2" value="${state.xp % 2}"></meter></button>
+<div class="pill">${["🌤️", "☀️", "🌥️", "🌇", "🌙"][period()]} ${l.day.replace("#", String(1 + Math.floor(state.time / 300)))}<small>${l.times[period()]}</small></div>
+<div class="pill push">${gold(state.coins)}</div><button data-a="settings" aria-label="${l.settings}">⚙️</button>`;
+  $("nav").innerHTML = [
+    ["prep", "<span>☕</span>", l.orders],
+    ["cats", img(portrait(0)), l.cats],
+    ["shop", img(furniture[2]), l.decor],
+    ["progress", "<span>⭐</span>", l.progress],
+  ]
+    .map(([a, icon, name]) => `<button data-a="${a}">${icon}${name}</button>`)
+    .join("");
+  bubble.hidden = state.order < 0 || !state.opened;
+  bubble.innerHTML = state.order < 0 ? "" : label(state.order) + " ›";
+  scene?.positionBubble();
+}
+function btn(a: string, name: string, primary = false, disabled = false) {
+  return `<button data-a="${a}" class="${primary ? "primary" : ""}" ${disabled ? "disabled" : ""}>${name}</button>`;
+}
+function show(title: string, body: string, required = false) {
+  panel.innerHTML =
+    (required
+      ? ""
+      : `<button class="close" aria-label="${l.close}" data-a="close">×</button>`) +
+    (title ? `<h2>${title}</h2>` : "") +
+    body;
+  if (!panel.open) panel.showModal();
+  // The scene also receives document pointer events. A modal owns all
+  // input until it closes, including taps directly above a moving guest.
+  if (scene) scene.input.enabled = false;
+  panel.scrollTop = 0;
+}
+panel.onclose = () => {
+  if (scene && !panel.open) scene.input.enabled = true;
+};
+panel.oncancel = (e) => {
+  if (!state.opened) e.preventDefault();
+};
+function languages() {
+  show(
+    "",
+    `<img class="hero" alt="" src="${portrait(0)}"><h1>${l.title}</h1>
+
+<div class="grid">${Object.entries(locales)
+      .map(([k, x]) =>
+        btn(
+          "lang:" + k,
+          x.language + "<small>" + x.choose + "</small>",
+          k === state.lang,
+        ),
+      )
+      .join("")}</div>`,
+    !chosen,
+  );
+}
+function help() {
+  show(
+    l.title,
+    `<img class="hero" alt="" src="${portrait(0)}"><p>${l.intro}</p><p>${l.guide}</p>${btn("start", l.start, true)}<p><small>${storage ? l.saved : l.error}</small></p>`,
+    !state.opened,
+  );
+}
+function settings() {
+  show(
+    l.settings,
+    `<div class="grid">${btn("languages", "🌐 " + l.choose)}${btn("help", l.help)}</div><p>${storage ? l.saved : l.error}</p>`,
+  );
+}
+let selection = new Set<number>();
+function prep() {
+  const i = state.order;
+  if (i < 0) {
+    toast(l.wait);
+    return;
+  }
+  show(
+    l.orders,
+    `<small>${state.guest === 3 ? l.rich : l.ask}</small><h3>${label(i)} · ${gold(prices[i])}</h3>
+<p>${recipes[i].map((j) => l.items[j]).join(" + ")}</p>
+<div class="grid">${ingredients.map((v, j) => btn("item:" + j, v + " " + l.items[j], selection.has(j))).join("")}</div>
+<p id="feedback">${Array.from(selection, (j) => ingredients[j]).join(" + ")}</p>${btn("serve", l.serve, true)}`,
+  );
+}
+function serve() {
+  const i = state.order;
+  if (i < 0) return;
+  if (
+    selection.size !== recipes[i].length ||
+    !recipes[i].every((j) => selection.has(j))
+  ) {
+    $("#feedback").textContent = l.retry;
+    return;
+  }
+  const tip =
+    state.guest === 3
+      ? 500
+      : (state.age < (owns(2) ? 36 : 30) ? 11 : 0) +
+        (has(0) ? 1 : 0) +
+        (has(2) ? 5 : 0);
+  state.coins += prices[i] + tip;
+  state.reviews++;
+  state.xp += has(4) ? 2 : 1;
+  state.wait =
+    (period() === 1 ? 2 : 4) / (owns(3) ? 1.15 : 1) / (has(1) ? 2 : 1);
+  state.order = -1;
+  selection.clear();
+  panel.close();
+  toast(
+    `${l.thanks} +${gold(prices[i])} ${tip ? " · " + l.tip + " +" + tip : ""}`,
+  );
+  scene?.sit();
+  save();
+  hud();
+}
+function arrive() {
+  const pool =
+    level() < 3
+      ? [0, 1, 2]
+      : [0, 1, 2, 3, 4, ...(period() === 2 ? [3, 4] : [])];
+  state.order =
+    state.reviews === 1 ? 1 : pool[Math.floor(Math.random() * pool.length)];
+  state.guest =
+    owns(1) && Math.random() < (period() === 3 ? 0.35 : 0.1)
+      ? 3
+      : state.reviews % 3;
+  state.age = 0;
+  scene?.enter();
+  hud();
+  save();
+}
+function progress() {
+  show(
+    l.progress,
+    `<h3>${lv(level())} · ⭐ ${l.reviews} ${state.reviews}</h3><meter max="2" value="${state.xp % 2}"></meter>
+<p>${lv(unlocks.decor)} · ${l.decor}<br>${lv(unlocks.adoption)} · ${l.adopt}<br>${lv(3)} · ${label(3)} / ${label(4)}</p>
+${recipes.map((r, i) => `<div class="row"><div>${label(i)}<small>${r.map((j) => l.items[j]).join(" + ")}</small></div>${gold(prices[i])}</div>`).join("")}`,
+  );
+}
+function store(cats: boolean) {
+  const required = cats ? unlocks.adoption : unlocks.decor;
+  const locked = level() < required;
+  const lockText = "🔒 " + l.unlock.replace("#", String(required));
+  const names = cats ? l.names : l.shop;
+  show(
+    cats ? l.cats : l.decor,
+    `<p>${gold(state.coins)} · ${locked ? lockText : cats ? "♥" : l.drag}</p>` +
+      names
+        .map((name, i) => {
+          const price = (cats ? adoption : costs)[i];
+          const owned = cats ? owns(i) : has(i);
+          const action = (cats ? "adopt:" : "buy:") + i;
+          const purchase = locked
+            ? btn(action, "🔒 " + lv(required), false, true)
+            : btn(
+                action,
+                (cats ? l.adopt + " " : "") + gold(price),
+                true,
+                state.coins < price,
+              );
+          const control = owned
+            ? cats
+              ? btn("cat:" + i, "♥ " + state.bond[i], true)
+              : "✓"
+            : purchase;
+          return `<div class="row">${img(cats ? portrait(i) : furniture[i])}<div>${name}<small>${(cats ? l.traits : l.effects)[i]}</small>${locked && !owned ? gold(price) : ""}</div>${control}</div>`;
+        })
+        .join(""),
+  );
+}
+let active = 0;
+function care(i: number, message = "") {
+  active = i;
+  show(
+    l.names[i],
+    `<img class="hero" src="${portrait(i)}" alt=""><p>${l.traits[i]}</p>♥ ${state.bond[i]} / 100 · ${gold(state.coins)}
+<meter max="100" value="${state.bond[i]}"></meter>
+<p>${message || (state.bond[i] >= 30 ? l.story : "")}</p>
+<div class="actions">${btn("love:0", l.pet, true)}${btn("love:1", l.brush)}${btn("food", l.feed)}</div>
+<p>${btn("cats", l.allCats)}</p>`,
+  );
+}
+function love(n: number) {
+  if (n === 0 || n >= 2) {
+    scene?.pet(active);
+    requestAnimationFrame(() => {
+      const hero = panel.querySelector<HTMLImageElement>(".hero");
+      if (!hero) return;
+      hero.src = portrait(active, "happy");
+      hero.classList.add("hop");
+      const hearts = document.createElement("span");
+      hearts.className = "hearts";
+      hearts.textContent = "♥";
+      hero.after(hearts);
+      hearts.onanimationend = () => hearts.remove();
+      hero.onanimationend = () => {
+        hero.src = portrait(active);
+        hero.classList.remove("hop");
+      };
+    });
+  }
+  const price = [0, 0, 3, 6, 10][n];
+  if (state.coins < price || state.bond[active] >= 100)
+    return care(active, l.purr + " ♥");
+  state.coins -= price;
+  const before = state.bond[active];
+  state.bond[active] = Math.min(
+    100,
+    before + [2, 3, 6, 10, 16][n] + (has(3) ? 2 : 0),
+  );
+  const gift = before < 60 && state.bond[active] >= 60;
+  if (gift) state.coins += 50;
+  save();
+  hud();
+  care(
+    active,
+    gift
+      ? l.gift + " +" + gold(50)
+      : before < 30 && state.bond[active] >= 30
+        ? l.story
+        : l.purr + " ♥ +" + (state.bond[active] - before),
+  );
+}
+function toggleIngredient(b: HTMLButtonElement, i: number) {
+  if (selection.has(i)) selection.delete(i);
+  else selection.add(i);
+  b.classList.toggle("primary");
+  b.setAttribute("aria-pressed", String(selection.has(i)));
+  $("#feedback").innerHTML = Array.from(selection, (j) => ingredients[j]).join(
+    " + ",
+  );
+}
+document.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest("button");
+  if (!b) return;
+  const [a, v] = (b.dataset.a || "").split(":");
+  const i = Number(v);
+  switch (a) {
+    case "close":
+      panel.close();
+      break;
+    case "languages":
+      languages();
+      break;
+    case "lang":
+      chosen = true;
+      state.lang = v as Lang;
+      l = locales[state.lang];
+      out.hidden = true;
+      save();
+      hud();
+      state.opened ? settings() : help();
+      break;
+    case "settings":
+      settings();
+      break;
+    case "help":
+      help();
+      break;
+    case "start":
+      state.opened = true;
+      panel.close();
+      save();
+      hud();
+      scene?.refresh();
+      break;
+    case "progress":
+      progress();
+      break;
+    case "prep":
+      prep();
+      break;
+    case "item":
+      toggleIngredient(b, i);
+      break;
+    case "serve":
+      serve();
+      break;
+    case "cats":
+      store(true);
+      break;
+    case "shop":
+      store(false);
+      break;
+    case "cat":
+      care(i);
+      break;
+    case "food":
+      show(
+        l.feed,
+        `<div class="actions">${l.food.map((name, j) => btn("love:" + (j + 2), name + " " + gold([3, 6, 10][j]), false, state.coins < [3, 6, 10][j] || state.bond[active] >= 100)).join("")}</div>`,
+      );
+      break;
+    case "love":
+      love(i);
+      break;
+    case "adopt":
+    case "buy": {
+      const cat = a === "adopt",
+        price = (cat ? adoption : costs)[i];
+      if (
+        level() < (cat ? unlocks.adoption : unlocks.decor) ||
+        state.coins < price ||
+        (cat ? owns(i) : has(i))
+      )
+        break;
+      state.coins -= price;
+      if (cat) {
+        state.bond[i] = 0;
+        care(i);
+      } else {
+        state.places[i] = [
+          [0.14, 0.68],
+          [0.8, 0.7],
+          [0.22, 0.78],
+          [0.88, 0.73],
+          [0.48, 0.72],
+        ][i] as [number, number];
+        panel.close();
+        toast(l.drag);
+      }
+      save();
+      hud();
+      scene?.refresh();
+    }
+  }
+});
+bubble.dataset.a = "prep";
+class Cafe extends Phaser.Scene {
+  customer?: Phaser.GameObjects.Image;
+  preload() {
+    for (let i = 0; i < 4; i++) {
+      for (const actor of ["cat" + i, "guest" + i]) {
+        for (const [p, url] of Object.entries(frames(actor)))
+          this.load.image(actor + "-" + p, url);
+      }
+    }
+    furniture.forEach((url, i) => this.load.image("decor" + i, url));
+  }
+  create() {
+    scene = this;
+    tailFrames(this);
+    this.input.enabled = !panel.open;
+    this.scale.on("resize", () => this.refresh());
+    this.input.on(
+      "drag",
+      (_: unknown, obj: Phaser.GameObjects.Image, x: number, y: number) => {
+        const r = obj.displayWidth / 2;
+        obj.x = Phaser.Math.Clamp(x, r, this.scale.width - r);
+        obj.y = Phaser.Math.Clamp(
+          y,
+          r + 68,
+          this.scale.height - r - (this.scale.height < 500 ? 0 : 92),
+        );
+      },
+    );
+    this.input.on("dragend", (_: unknown, obj: Phaser.GameObjects.Image) => {
+      state.places[Number(obj.name)] = [
+        obj.x / this.scale.width,
+        obj.y / this.scale.height,
+      ];
+      save();
+      toast(storage ? "✓ " + l.saved : l.error);
+    });
+    this.refresh();
+  }
+  get unit() {
+    return Math.min(this.scale.width * 0.22, this.scale.height * 0.18, 170);
+  }
+  seatX = 0;
+  positionBubble() {
+    if (!this.customer || bubble.hidden) return;
+    const head =
+      this.customer.getData("floor") - this.customer.getData("size") * 1.02;
+    bubble.style.left = this.seatX + "px";
+    bubble.style.top = Math.max(78, head - bubble.offsetHeight - 18) + "px";
+  }
+  enter(resume?: number) {
+    const { width: w, height: h } = this.scale;
+    this.seatX = w * (w <= h ? 0.58 : 0.5);
+    const [, catY, catSize] = catPosition(3, w, h);
+    const floor = Math.min(h * 0.72, catY + catSize / 2 - 12);
+    const s = Math.min(
+      this.unit * 1.58 * 1.4,
+      Math.max(84, (floor - 142) / 1.02),
+    );
+    const y = floor - s / 2;
+    const actor = "guest" + state.guest;
+    this.customer = setup(
+      this.add.image(w + s / 2, y, actor + "-idle"),
+      actor,
+      s,
+    )
+      .setDepth(3)
+      .setInteractive({ useHandCursor: true })
+      .on("pointerdown", () => {
+        if (!panel.open) prep();
+      });
+    if (resume !== undefined) {
+      this.customer.x = this.seatX;
+      this.sit(resume);
+    } else this.walkGuest(this.customer, this.seatX, false);
+    this.positionBubble();
+  }
+  walkGuest(obj: Phaser.GameObjects.Image, x: number, exit: boolean) {
+    const duration = Phaser.Math.Clamp(
+      (Math.abs(obj.x - x) / obj.getData("size")) * 510,
+      950,
+      1600,
+    );
+    obj.setData("walking", true).setFlipX(x < obj.x);
+    pose(obj, "walk", 0);
+    this.tweens.add({
+      targets: obj,
+      x,
+      duration,
+      onUpdate: (tw: Phaser.Tweens.Tween) =>
+        pose(obj, "walk", tw.elapsed / 1000),
+      onComplete: () => {
+        if (exit) {
+          obj.destroy();
+          this.customer = undefined;
+        } else {
+          obj.setData("walking", false).setFlipX(false);
+          if (state.order < 0) this.sit();
+        }
+      },
+    });
+  }
+  chair?: Phaser.GameObjects.Graphics;
+  sit(elapsed = 0) {
+    const obj = this.customer;
+    if (!obj || obj.getData("walking")) return;
+    obj.disableInteractive();
+    obj.setData("seated", elapsed);
+    pose(obj, "sit", 0);
+    const s = obj.getData("size");
+    const chair = this.add
+      .graphics({ x: obj.x - s * 0.07, y: obj.getData("floor") })
+      .setDepth(2);
+    this.chair = chair;
+    chair.fillStyle(0x975c3b);
+    for (const x of [-0.135, 0.095])
+      chair.fillRoundedRect(x * s, -0.21 * s, 0.04 * s, 0.21 * s, 3);
+    chair
+      .fillStyle(0x984c36)
+      .fillRoundedRect(-0.2 * s, -0.28 * s, 0.4 * s, 0.09 * s, 8);
+    chair
+      .fillStyle(0xf6ad82)
+      .fillRoundedRect(-0.19 * s, -0.28 * s, 0.38 * s, 0.065 * s, 7);
+  }
+  pet(id: number) {
+    this.cats.get(id)?.setData("pet", state.time);
+  }
+  cats = new Map<number, Phaser.GameObjects.Image>();
+  refresh() {
+    const resume =
+      state.order < 0 && this.customer
+        ? (this.customer.getData("seated") ?? 0)
+        : undefined;
+    layoutTags();
+    this.tweens.killAll();
+    this.children.removeAll(true);
+    this.cats.clear();
+    this.customer = undefined;
+    if (!state.opened) return;
+    const { width: w, height: h } = this.scale;
+    for (const [i, [x, y]] of Object.entries(state.places)) {
+      const s = this.unit * (i === "0" ? 0.85 : 1.25);
+      const obj = this.add
+        .image(
+          Phaser.Math.Clamp(x * w, s / 2, w - s / 2),
+          Math.min(y * h, h - s / 2 - (h < 500 ? 0 : 92)),
+          "decor" + i,
+        )
+        .setName(i)
+        .setDisplaySize(s, s)
+        .setInteractive({ draggable: true, useHandCursor: true })
+        .on("pointerdown", () => toast("✥ " + l.drag));
+    }
+    if (state.order >= 0 || resume !== undefined) this.enter(resume);
+    state.bond.forEach((bond, i) => {
+      if (bond < 0) return;
+      const [x, y, s] = catPosition(i, w, h);
+      const cat = this.add
+        .image(x, y, "cat" + i + "-idle")
+        .setDepth(4)
+        .setDisplaySize(s, s)
+        .setInteractive({ useHandCursor: true })
+        .on("pointerdown", () => {
+          if (!panel.open) care(i);
+        });
+      this.cats.set(i, setup(cat, "cat" + i, s));
+    });
+  }
+  lastFrame = performance.now();
+  update() {
+    const now = performance.now();
+    const elapsed = now - this.lastFrame;
+    this.lastFrame = now;
+    if (!state.opened || document.hidden) return;
+    const previous = period(),
+      sec = elapsed / 1000;
+    state.time += sec;
+    if (state.order >= 0) state.age += sec;
+    // Keep arrival bonuses meaningful even when dining outlasts the queue delay.
+    else if (!this.customer && (state.wait -= sec * 4) <= 0) arrive();
+    if (previous !== period()) {
+      hud();
+      save();
+    }
+    const guest = this.customer;
+    if (guest && !guest.getData("walking")) {
+      if (state.order >= 0) pose(guest, "idle", state.time);
+      else {
+        // Count visible frames only. A dialog or long background stall must
+        // never consume the whole meal behind the player's back.
+        const seated =
+          guest.getData("seated") + (panel.open ? 0 : Math.min(sec, 0.25));
+        guest.setData("seated", seated);
+        pose(guest, "sit", seated);
+        if (seated >= 4.5) {
+          this.chair?.destroy();
+          this.walkGuest(
+            guest,
+            this.scale.width + guest.getData("size") / 2,
+            true,
+          );
+        }
+      }
+    }
+    for (const [id, cat] of this.cats) {
+      const { size, home, pet } = cat.data.values;
+      const t = (state.time + id * 3) % 18;
+      const jump = state.time - pet;
+      const tag = document.querySelector<HTMLElement>(
+        '#tags [data-a="cat:' + id + '"]',
+      );
+      if (tag)
+        tag.classList.toggle(
+          "asleep",
+          !(jump >= 0 && jump < 1) && (period() === 4 || t >= 13),
+        );
+      if (jump >= 0 && jump < 1) pose(cat, "happy", jump);
+      else if (period() === 4) pose(cat, "sleep", t);
+      else {
+        const direction = id === 2 || id % 2 ? -1 : 1;
+        const travel = Math.min(
+          size * 0.68,
+          this.scale.width * (this.scale.width <= 700 ? 0.032 : 0.055),
+        );
+        const offset =
+          Phaser.Math.Clamp(t - 4, 0, 1) - Phaser.Math.Clamp(t - 9, 0, 1);
+        cat.x = home + direction * travel * offset;
+        if (offset > 0 && offset < 1) {
+          cat.setFlipX(direction * (t < 9 ? 1 : -1) < 0);
+          pose(cat, "walk", t < 9 ? offset : 1 - offset);
+        } else pose(cat, t >= 13 ? "sleep" : "idle", t);
+      }
+      if (tag) tag.style.left = (this.scale.width <= 700 ? home : cat.x) + "px";
+    }
+  }
+}
+hud();
+if (!chosen) languages();
+else if (!state.opened) help();
+new Phaser.Game({
+  type: Phaser.CANVAS,
+  parent: "world",
+  transparent: true,
+  scale: { mode: Phaser.Scale.RESIZE, width: "100%", height: "100%" },
+  scene: Cafe,
+});
+window.addEventListener("pagehide", save);
+document.addEventListener("visibilitychange", () => {
+  if (scene) scene.lastFrame = performance.now();
+  save();
+});
+setInterval(save, 5000);
