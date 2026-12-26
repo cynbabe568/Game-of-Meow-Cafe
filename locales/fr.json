@@ -90,5 +90,13 @@
   "gift": "Votre chat vous offre un cadeau !",
   "close": "Fermer",
   "allCats": "Tous les chats",
-  "unlock": "Disponible au niveau #"
+  "unlock": "Disponible au niveau #",
+  "guest": "Client",
+  "guestNames": [
+    "Hugo",
+    "Léa",
+    "Mamie Chen",
+    "Chloé"
+  ],
+  "arrived": "Un nouveau client ! Touchez la bulle pour voir la commande"
 }

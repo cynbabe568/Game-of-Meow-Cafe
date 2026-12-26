@@ -90,5 +90,13 @@
   "gift": "Your cat brought a gift!",
   "close": "Close",
   "allCats": "All cats",
-  "unlock": "Unlocks at level #"
+  "unlock": "Unlocks at level #",
+  "guest": "Guest",
+  "guestNames": [
+    "Noah",
+    "Mia",
+    "Granny Rose",
+    "Lily"
+  ],
+  "arrived": "A new guest! Tap the bubble to see the order"
 }

@@ -45,6 +45,7 @@ const state = {
   guest: 0,
   age: 0,
   wait: 0,
+  seenGuest: false,
 };
 let chosen = false,
   storage = true;
@@ -75,6 +76,23 @@ const label = (i: number) => dishes[i] + " " + l.menu[i];
 const lv = (n: number) => l.level.replace("#", String(n));
 let scene: Cafe | undefined,
   toastTimer = 0;
+// Portrait panorama pan: shifts background, scene camera and DOM overlays
+// together; header/nav stay fixed. pan=0 is the original framing.
+let pan = 0;
+const panRange = (): [number, number] => {
+  const w = innerWidth,
+    h = innerHeight;
+  if (w > h) return [0, 0];
+  return [-(h * (16 / 9) - w) + h * 0.365, h * 0.365];
+};
+function applyPan() {
+  const [lo, hi] = panRange();
+  pan = Math.min(hi, Math.max(lo, pan));
+  document.body.style.setProperty("--pan", pan + "px");
+  scene?.cameras.main.setScroll(-pan, 0);
+  scene?.positionBubble();
+  layoutTags();
+}
 function toast(message: string) {
   out.hidden = false;
   out.innerHTML = message;
@@ -98,9 +116,12 @@ function layoutTags() {
     .map((bond, i) => {
       if (!state.opened || bond < 0) return "";
       const [x, y, s] = catPosition(i, w, h);
-      return `<button class="tag" data-a="cat:${i}" style="top:${y + s / 2 + 2}px;left:${x}px">${l.names[i]} <b>♥ ${bond}</b></button>`;
+      return `<button class="tag" data-a="cat:${i}" style="top:${y + s / 2 + 2}px;left:${x + pan}px">${l.names[i]} <b>♥ ${bond}</b></button>`;
     })
-    .join("");
+    .join("") +
+    (state.opened && (state.order >= 0 || scene?.customer)
+      ? `<button class="tag guest-tag" id="guest-tag" data-a="prep">${l.guest} · ${l.guestNames[state.guest]}</button>`
+      : "");
 }
 function catPosition(i: number, w: number, h: number) {
   const size = 0.85 * Math.min(w * 0.21, h * 0.16, 156);
@@ -469,6 +490,7 @@ class Cafe extends Phaser.Scene {
     scene = this;
     tailFrames(this);
     this.input.enabled = !panel.open;
+    this.input.dragDistanceThreshold = 10;
     this.scale.on("resize", () => this.refresh());
     this.input.on(
       "drag",
@@ -500,12 +522,12 @@ class Cafe extends Phaser.Scene {
     if (!this.customer || bubble.hidden) return;
     const head =
       this.customer.getData("floor") - this.customer.getData("size") * 1.02;
-    bubble.style.left = this.seatX + "px";
+    bubble.style.left = this.seatX + pan + "px";
     bubble.style.top = Math.max(78, head - bubble.offsetHeight - 18) + "px";
   }
   enter(resume?: number) {
     const { width: w, height: h } = this.scale;
-    this.seatX = w * (w <= h ? 0.58 : 0.5);
+    this.seatX = w * (w <= h ? 0.42 : 0.38);
     const [, catY, catSize] = catPosition(3, w, h);
     const floor = Math.min(h * 0.72, catY + catSize / 2 - 12);
     const s = Math.min(
@@ -521,13 +543,22 @@ class Cafe extends Phaser.Scene {
     )
       .setDepth(3)
       .setInteractive({ useHandCursor: true })
-      .on("pointerdown", () => {
-        if (!panel.open) prep();
+      .on("pointerup", (p: Phaser.Input.Pointer) => {
+        if (!panel.open && Math.hypot(p.x - p.downX, p.y - p.downY) < 10)
+          prep();
       });
     if (resume !== undefined) {
       this.customer.x = this.seatX;
       this.sit(resume);
-    } else this.walkGuest(this.customer, this.seatX, false);
+    } else {
+      this.walkGuest(this.customer, this.seatX, false);
+      if (!state.seenGuest) {
+        state.seenGuest = true;
+        toast(l.arrived);
+        showGuestArrow();
+        save();
+      }
+    }
     this.positionBubble();
   }
   walkGuest(obj: Phaser.GameObjects.Image, x: number, exit: boolean) {
@@ -582,6 +613,7 @@ class Cafe extends Phaser.Scene {
   }
   cats = new Map<number, Phaser.GameObjects.Image>();
   refresh() {
+    applyPan();
     const resume =
       state.order < 0 && this.customer
         ? (this.customer.getData("seated") ?? 0)
@@ -604,7 +636,7 @@ class Cafe extends Phaser.Scene {
         .setName(i)
         .setDisplaySize(s, s)
         .setInteractive({ draggable: true, useHandCursor: true })
-        .on("pointerdown", () => toast("✥ " + l.drag));
+        .on("pointerdown", () => { decorDrag = true; toast("✥ " + l.drag); });
     }
     if (state.order >= 0 || resume !== undefined) this.enter(resume);
     state.bond.forEach((bond, i) => {
@@ -615,8 +647,9 @@ class Cafe extends Phaser.Scene {
         .setDepth(4)
         .setDisplaySize(s, s)
         .setInteractive({ useHandCursor: true })
-        .on("pointerdown", () => {
-          if (!panel.open) care(i);
+        .on("pointerup", (p: Phaser.Input.Pointer) => {
+          if (!panel.open && Math.hypot(p.x - p.downX, p.y - p.downY) < 10)
+            care(i);
         });
       this.cats.set(i, setup(cat, "cat" + i, s));
     });
@@ -638,8 +671,25 @@ class Cafe extends Phaser.Scene {
       save();
     }
     const guest = this.customer;
+    const gtag = document.getElementById("guest-tag");
+    if (gtag) {
+      gtag.style.display = guest ? "" : "none";
+      if (guest) {
+        gtag.style.left = guest.x + pan + "px";
+        gtag.style.top = guest.getData("floor") + 4 + "px";
+      }
+    }
+    if (arrowUntil > performance.now() && guest) {
+      arrow.style.display = "";
+      arrow.style.left = guest.x + pan + "px";
+      arrow.style.top =
+        guest.getData("floor") - guest.getData("size") - 64 + "px";
+    } else arrow.style.display = "none";
     if (guest && !guest.getData("walking")) {
-      if (state.order >= 0) pose(guest, "idle", state.time);
+      if (state.order >= 0) {
+        guest.setFlipX(true);
+        pose(guest, "wait", state.time);
+      }
       else {
         // Count visible frames only. A dialog or long background stall must
         // never consume the whole meal behind the player's back.
@@ -685,9 +735,42 @@ class Cafe extends Phaser.Scene {
           pose(cat, "walk", t < 9 ? offset : 1 - offset);
         } else pose(cat, t >= 13 ? "sleep" : "idle", t);
       }
-      if (tag) tag.style.left = (this.scale.width <= 700 ? home : cat.x) + "px";
+      if (tag) tag.style.left = (this.scale.width <= 700 ? home : cat.x) + pan + "px";
     }
   }
+}
+const arrow = document.createElement("div");
+arrow.id = "guest-arrow";
+arrow.textContent = "▼";
+arrow.style.display = "none";
+document.body.append(arrow);
+let arrowUntil = 0;
+function showGuestArrow() {
+  arrowUntil = performance.now() + 5000;
+}
+let decorDrag = false;
+{
+  const world = $("#world");
+  let startX = 0,
+    startPan = 0,
+    down = false;
+  world.addEventListener("pointerdown", (e) => {
+    down = true;
+    startX = e.clientX;
+    startPan = pan;
+  });
+  world.addEventListener("pointermove", (e) => {
+    if (!down || decorDrag || panel.open) return;
+    if (Math.abs(e.clientX - startX) < 10) return;
+    pan = startPan + (e.clientX - startX);
+    applyPan();
+  });
+  const end = () => {
+    down = false;
+    decorDrag = false;
+  };
+  world.addEventListener("pointerup", end);
+  world.addEventListener("pointercancel", end);
 }
 hud();
 if (!chosen) languages();

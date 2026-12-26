@@ -624,3 +624,35 @@ nav button {
     left: 24%;
   }
 }
+
+/* Guest identity label, first-time arrow, portrait panorama pan. */
+.guest-tag {
+  top: 72%;
+  left: 42%;
+  background: #ffe3ec;
+  border-color: #a34a63;
+  box-shadow: 0 2px #a34a63;
+  z-index: 2;
+}
+#guest-arrow {
+  position: absolute;
+  transform: translateX(-50%);
+  color: #d64570;
+  font-size: 30px;
+  z-index: 3;
+  pointer-events: none;
+  text-shadow: 0 2px 0 #fff7df;
+  animation: guest-bounce 0.7s ease-in-out infinite alternate;
+}
+@keyframes guest-bounce {
+  from { translate: 0 0; }
+  to { translate: 0 10px; }
+}
+@media (max-aspect-ratio: 1/1) {
+  body {
+    background-position: calc(-36.5dvh + var(--pan, 0px)) center;
+  }
+  body.playing #counter {
+    left: calc(9.3dvh + var(--pan, 0px));
+  }
+}

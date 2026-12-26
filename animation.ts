@@ -84,7 +84,9 @@ export function pose(obj: Image, action: string, t: number) {
   const cat = actor.startsWith("cat");
   let lift = 0,
     scale = 1;
-  if (action === "walk") {
+  if (action === "wait") {
+    action = "walk-2";
+  } else if (action === "walk") {
     action = "walk-" + (1 + (Math.floor(t * 7) % 4));
   } else if (action === "happy") {
     lift = 0.25 * Math.sin(Math.PI * Math.min(1, t / 0.58));

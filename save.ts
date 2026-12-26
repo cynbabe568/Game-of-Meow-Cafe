@@ -50,5 +50,6 @@ export function readSave(raw: string) {
     order: number(data.order, 0, -1, 4),
     bond,
     places,
+    seenGuest: data.seenGuest === true,
   };
 }
