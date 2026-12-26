@@ -102,10 +102,10 @@ function layoutTags() {
     .join("");
 }
 function catPosition(i: number, w: number, h: number) {
-  const size = Math.min(w * 0.21, h * 0.16, 156);
-  const x = w * [0.36, 0.64, 0.125, 0.875][i];
+  const size = 0.85 * Math.min(w * 0.21, h * 0.16, 156);
+  const x = w * [0.375, 0.625, 0.125, 0.875][i];
   const y =
-    Math.min(h * 0.87, h - (h < 500 ? 55 : 134)) -
+    Math.min(h * 0.87, h - (h <= 500 ? 85 : 134)) -
     size / 2 -
     (i > 1 ? size * 0.48 : 0);
   return [x, y, size];
@@ -139,6 +139,7 @@ function hud() {
     .join("");
   bubble.hidden = state.order < 0 || !state.opened;
   bubble.innerHTML = state.order < 0 ? "" : label(state.order) + " ›";
+  scene?.positionBubble();
 }
 function btn(a: string, name: string, primary = false, disabled = false) {
   return `<button data-a="${a}" class="${primary ? "primary" : ""}" ${disabled ? "disabled" : ""}>${name}</button>`;
@@ -234,7 +235,7 @@ function serve() {
   toast(
     `${l.thanks} +${gold(prices[i])} ${tip ? " · " + l.tip + " +" + tip : ""}`,
   );
-  scene?.leave();
+  scene?.sit();
   save();
   hud();
 }
@@ -470,10 +471,24 @@ class Cafe extends Phaser.Scene {
   get unit() {
     return Math.min(this.scale.width * 0.22, this.scale.height * 0.18, 170);
   }
-  enter() {
-    const { width: w, height: h } = this.scale,
-      s = this.unit * 1.58;
-    const y = Math.min(0.72 * h, h - (h < 500 ? 65 : 145)) - s / 2;
+  seatX = 0;
+  positionBubble() {
+    if (!this.customer || bubble.hidden) return;
+    const head =
+      this.customer.getData("floor") - this.customer.getData("size") * 1.02;
+    bubble.style.left = this.seatX + "px";
+    bubble.style.top = Math.max(78, head - bubble.offsetHeight - 18) + "px";
+  }
+  enter(resume?: number) {
+    const { width: w, height: h } = this.scale;
+    this.seatX = w * (w <= h ? 0.58 : 0.5);
+    const [, catY, catSize] = catPosition(3, w, h);
+    const floor = Math.min(h * 0.72, catY + catSize / 2 - 12);
+    const s = Math.min(
+      this.unit * 1.58 * 1.4,
+      Math.max(84, (floor - 142) / 1.02),
+    );
+    const y = floor - s / 2;
     const actor = "guest" + state.guest;
     this.customer = setup(
       this.add.image(w + s / 2, y, actor + "-idle"),
@@ -485,8 +500,11 @@ class Cafe extends Phaser.Scene {
       .on("pointerdown", () => {
         if (!panel.open) prep();
       });
-    this.walkGuest(this.customer, w / 2, false);
-    bubble.style.top = Math.max(80, y - s / 2 - 62) + "px";
+    if (resume !== undefined) {
+      this.customer.x = this.seatX;
+      this.sit(resume);
+    } else this.walkGuest(this.customer, this.seatX, false);
+    this.positionBubble();
   }
   walkGuest(obj: Phaser.GameObjects.Image, x: number, exit: boolean) {
     const duration = Phaser.Math.Clamp(
@@ -508,17 +526,17 @@ class Cafe extends Phaser.Scene {
           this.customer = undefined;
         } else {
           obj.setData("walking", false).setFlipX(false);
-          if (state.order < 0) this.leave();
+          if (state.order < 0) this.sit();
         }
       },
     });
   }
   chair?: Phaser.GameObjects.Graphics;
-  leave() {
+  sit(elapsed = 0) {
     const obj = this.customer;
     if (!obj || obj.getData("walking")) return;
     obj.disableInteractive();
-    obj.setData("seated", state.time);
+    obj.setData("seated", elapsed);
     pose(obj, "sit", 0);
     const s = obj.getData("size");
     const chair = this.add
@@ -540,6 +558,10 @@ class Cafe extends Phaser.Scene {
   }
   cats = new Map<number, Phaser.GameObjects.Image>();
   refresh() {
+    const resume =
+      state.order < 0 && this.customer
+        ? (this.customer.getData("seated") ?? 0)
+        : undefined;
     layoutTags();
     this.tweens.killAll();
     this.children.removeAll(true);
@@ -560,7 +582,7 @@ class Cafe extends Phaser.Scene {
         .setInteractive({ draggable: true, useHandCursor: true })
         .on("pointerdown", () => toast("✥ " + l.drag));
     }
-    if (state.order >= 0) this.enter();
+    if (state.order >= 0 || resume !== undefined) this.enter(resume);
     state.bond.forEach((bond, i) => {
       if (bond < 0) return;
       const [x, y, s] = catPosition(i, w, h);
@@ -585,7 +607,8 @@ class Cafe extends Phaser.Scene {
       sec = elapsed / 1000;
     state.time += sec;
     if (state.order >= 0) state.age += sec;
-    else if ((state.wait -= sec) <= 0 && !this.customer) arrive();
+    // Keep arrival bonuses meaningful even when dining outlasts the queue delay.
+    else if (!this.customer && (state.wait -= sec * 4) <= 0) arrive();
     if (previous !== period()) {
       hud();
       save();
@@ -594,11 +617,19 @@ class Cafe extends Phaser.Scene {
     if (guest && !guest.getData("walking")) {
       if (state.order >= 0) pose(guest, "idle", state.time);
       else {
-        const seated = state.time - guest.getData("seated");
+        // Count visible frames only. A dialog or long background stall must
+        // never consume the whole meal behind the player's back.
+        const seated =
+          guest.getData("seated") + (panel.open ? 0 : Math.min(sec, 0.25));
+        guest.setData("seated", seated);
         pose(guest, "sit", seated);
-        if (seated > 1.8) {
+        if (seated >= 4.5) {
           this.chair?.destroy();
-          this.walkGuest(guest, -guest.getData("size") / 2, true);
+          this.walkGuest(
+            guest,
+            this.scale.width + guest.getData("size") / 2,
+            true,
+          );
         }
       }
     }
@@ -618,7 +649,10 @@ class Cafe extends Phaser.Scene {
       else if (period() === 4) pose(cat, "sleep", t);
       else {
         const direction = id % 2 ? -1 : 1;
-        const travel = Math.min(size * 0.68, this.scale.width * 0.07);
+        const travel = Math.min(
+          size * 0.68,
+          this.scale.width * (this.scale.width <= 700 ? 0.032 : 0.055),
+        );
         const offset =
           Phaser.Math.Clamp(t - 4, 0, 1) - Phaser.Math.Clamp(t - 9, 0, 1);
         cat.x = home + direction * travel * offset;
@@ -627,7 +661,7 @@ class Cafe extends Phaser.Scene {
           pose(cat, "walk", t < 9 ? offset : 1 - offset);
         } else pose(cat, t >= 13 ? "sleep" : "idle", t);
       }
-      if (tag) tag.style.left = cat.x + "px";
+      if (tag) tag.style.left = (this.scale.width <= 700 ? home : cat.x) + "px";
     }
   }
 }

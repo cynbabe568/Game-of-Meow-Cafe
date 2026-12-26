@@ -477,7 +477,7 @@ nav button {
   body.playing #counter {
     display: block;
     left: 19%;
-    top: 34%;
+    top: 53%;
     font-size: clamp(11px, 3.4vw, 15px);
     padding: 5px 8px;
   }
@@ -526,5 +526,27 @@ nav button {
   to {
     translate: 8px -35px;
     opacity: 0;
+  }
+}
+@media (max-height: 540px) {
+  #bubble {
+    font-size: 13px;
+    padding: 5px 9px;
+    max-width: 48%;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #bubble {
+    font-size: clamp(12px, 3.5vw, 16px);
+    padding: 7px 10px;
+    max-width: 66%;
+  }
+}
+@media (max-width: 700px) {
+  .tag {
+    max-width: 23.5vw;
+  }
+  .tag b {
+    white-space: nowrap;
   }
 }

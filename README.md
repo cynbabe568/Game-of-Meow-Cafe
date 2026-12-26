@@ -55,7 +55,7 @@ This version serves one guest and one dish at a time. Level 5 is the last featur
 
 ## Animation playtest
 
-See [the character guide](characters/README.md). Watch one 18-second cat cycle, then pet or feed a cat. Guests enter from the right, wait for an order, sit for a snack after service and leave to the left. Check French labels and the counter in portrait at 320 and 390 pixels wide.
+See [the character guide](characters/README.md). Watch one 18-second cat cycle, then pet or feed a cat. Guests enter from the right, wait for an order, sit for 4.5 seconds of visible café time after service and leave to the right. Opening a menu pauses the meal. Check French labels and the counter in portrait at 320 and 390 pixels wide.
 
 Run `npm run standalone` to build dist/Meow-Cafe.html with embedded art and game code. Open the downloaded file in a browser. File-based storage support varies, so use the local server above for consistent saves. Run `URL=http://localhost:4173 node motion.mjs` with the preview server running to check rendered walk, sleep, interaction and seated frames.
 
