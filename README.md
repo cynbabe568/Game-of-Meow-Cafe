@@ -52,3 +52,9 @@ The Playwright smoke test defaults to http://localhost:5173 and /usr/bin/chromiu
 Phaser 3 renders the moving characters and furniture. TypeScript in main.ts handles the simulation, browser controls and saves. art.ts contains original SVG sprites. public/cafe.webp is an AI-generated room illustration. Keep in-game text in locales/{zh,en,ja,fr}.json and preserve matching array order and # placeholders.
 
 This version serves one guest and one dish at a time. Level 5 is the last feature unlock. Later ideas include weather, more cat stories and events, outfits and photos, themes, staff, offline income and café expansions.
+
+## Animation playtest
+
+See [the PNG frame guide](characters/README.md) for the planned artwork. Temporary characters now step through walk cycles, breathe and blink. Watch for a tail flick, a nap and a hop on petting. Customers walk in from the right and leave to the left. Check the counter and French labels in portrait at 320 and 390 pixels wide.
+
+Only validated fields are loaded from local storage. Invalid numbers and malformed furniture positions fall back individually. Invalid JSON or an unknown language returns to language selection.

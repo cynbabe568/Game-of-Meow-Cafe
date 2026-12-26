@@ -1,5 +1,7 @@
 import Phaser from "phaser";
-import { kitten, visitor, furniture } from "./art";
+import { frames, portrait, pose, setup } from "./animation";
+import { readSave } from "./save";
+import { furniture } from "./art";
 import zh from "./locales/zh.json";
 import ja from "./locales/ja.json";
 import en from "./locales/en.json";
@@ -48,8 +50,9 @@ let chosen = false,
   storage = true;
 try {
   const data = localStorage.getItem(key);
-  if (data) {
-    Object.assign(state, JSON.parse(data));
+  const clean = data && readSave(data);
+  if (clean) {
+    Object.assign(state, clean);
     chosen = true;
   }
 } catch {
@@ -128,7 +131,7 @@ function hud() {
 <div class="pill push">${gold(state.coins)}</div><button data-a="settings" aria-label="${l.settings}">⚙️</button>`;
   $("nav").innerHTML = [
     ["prep", "<span>☕</span>", l.orders],
-    ["cats", img(kitten(0)), l.cats],
+    ["cats", img(portrait(0)), l.cats],
     ["shop", img(furniture[2]), l.decor],
     ["progress", "<span>⭐</span>", l.progress],
   ]
@@ -162,7 +165,7 @@ panel.oncancel = (e) => {
 function languages() {
   show(
     "",
-    `<img class="hero" alt="" src="${kitten(0)}"><h1>${l.title}</h1>
+    `<img class="hero" alt="" src="${portrait(0)}"><h1>${l.title}</h1>
 
 <div class="grid">${Object.entries(locales)
       .map(([k, x]) =>
@@ -179,7 +182,7 @@ function languages() {
 function help() {
   show(
     l.title,
-    `<img class="hero" alt="" src="${kitten(0)}"><p>${l.intro}</p><p>${l.guide}</p>${btn("start", l.start, true)}<p><small>${storage ? l.saved : l.error}</small></p>`,
+    `<img class="hero" alt="" src="${portrait(0)}"><p>${l.intro}</p><p>${l.guide}</p>${btn("start", l.start, true)}<p><small>${storage ? l.saved : l.error}</small></p>`,
     !state.opened,
   );
 }
@@ -268,7 +271,7 @@ function store(cats: boolean) {
         .map((name, i) => {
           const price = (cats ? adoption : costs)[i];
           const owned = cats ? owns(i) : has(i);
-          return `<div class="row">${img(cats ? kitten(i) : furniture[i])}<div>${name}<small>${(cats ? l.traits : l.effects)[i]}</small></div>${owned ? (cats ? btn("cat:" + i, "♥ " + state.bond[i], true) : "✓") : btn((cats ? "adopt:" : "buy:") + i, (cats ? l.adopt + " " : "") + gold(price), true, level() < 5 || state.coins < price)}</div>`;
+          return `<div class="row">${img(cats ? portrait(i) : furniture[i])}<div>${name}<small>${(cats ? l.traits : l.effects)[i]}</small></div>${owned ? (cats ? btn("cat:" + i, "♥ " + state.bond[i], true) : "✓") : btn((cats ? "adopt:" : "buy:") + i, (cats ? l.adopt + " " : "") + gold(price), true, level() < 5 || state.coins < price)}</div>`;
         })
         .join(""),
   );
@@ -278,7 +281,7 @@ function care(i: number, message = "") {
   active = i;
   show(
     l.names[i],
-    `<img class="hero" src="${kitten(i)}" alt=""><p>${l.traits[i]}</p>♥ ${state.bond[i]} / 100 · ${gold(state.coins)}
+    `<img class="hero" src="${portrait(i)}" alt=""><p>${l.traits[i]}</p>♥ ${state.bond[i]} / 100 · ${gold(state.coins)}
 <meter max="100" value="${state.bond[i]}"></meter>
 <p>${message || (state.bond[i] >= 30 ? l.story : "")}</p>
 <div class="actions">${btn("love:0", l.pet, true)}${btn("love:1", l.brush)}${btn("food", l.feed)}</div>
@@ -286,6 +289,19 @@ function care(i: number, message = "") {
   );
 }
 function love(n: number) {
+  if (n === 0) {
+    scene?.pet(active);
+    requestAnimationFrame(() => {
+      const hero = panel.querySelector<HTMLImageElement>(".hero");
+      if (!hero) return;
+      hero.src = portrait(active, "happy");
+      hero.classList.add("hop");
+      hero.onanimationend = () => {
+        hero.src = portrait(active);
+        hero.classList.remove("hop");
+      };
+    });
+  }
   const price = [0, 0, 3, 6, 10][n];
   if (state.coins < price || state.bond[active] >= 100)
     return care(active, l.purr + " ♥");
@@ -412,9 +428,10 @@ class Cafe extends Phaser.Scene {
   customer?: Phaser.GameObjects.Image;
   preload() {
     for (let i = 0; i < 4; i++) {
-      this.load.image("cat" + i, kitten(i));
-      this.load.image("sleep" + i, kitten(i, true));
-      this.load.image("guest" + i, visitor(i));
+      for (const actor of ["cat" + i, "guest" + i]) {
+        for (const [p, url] of Object.entries(frames(actor)))
+          this.load.image(actor + "-" + p, url);
+      }
     }
     furniture.forEach((url, i) => this.load.image("decor" + i, url));
   }
@@ -451,37 +468,56 @@ class Cafe extends Phaser.Scene {
     const { width: w, height: h } = this.scale,
       s = this.unit * 1.45;
     const y = Math.min(0.72 * h, h - (h < 500 ? 65 : 145)) - s / 2;
-    this.customer = this.add
-      .image(w + s, y, "guest" + state.guest)
-      .setDisplaySize(s, s)
+    const actor = "guest" + state.guest;
+    this.customer = setup(
+      this.add.image(w + s / 2, y, actor + "-idle"),
+      actor,
+      s,
+    )
       .setDepth(3)
       .setInteractive({ useHandCursor: true })
       .on("pointerdown", () => {
         if (!panel.open) prep();
       });
-    this.tweens.add({
-      targets: this.customer,
-      x: w * 0.5,
-      duration: 950,
-      ease: "Sine.out",
-    });
+    this.walkGuest(this.customer, w / 2, false);
     bubble.style.top = Math.max(80, y - s / 2 - 62) + "px";
   }
-  leave() {
-    if (!this.customer) return;
-    this.customer.disableInteractive();
+  walkGuest(obj: Phaser.GameObjects.Image, x: number, exit: boolean) {
+    const start = obj.x;
+    obj.setData("walking", true);
     this.tweens.add({
-      targets: this.customer,
-      x: -300,
-      duration: 1100,
-      onComplete: (_: unknown, targets: Phaser.GameObjects.Image[]) =>
-        targets[0].destroy(),
+      targets: obj,
+      x,
+      duration: Phaser.Math.Clamp(
+        (Math.abs(start - x) / obj.displayWidth) * 350,
+        600,
+        1450,
+      ),
+      onUpdate: () => pose(obj, "walk", 0, Math.abs(obj.x - start)),
+      onComplete: () => {
+        if (exit) obj.destroy();
+        else obj.setData("walking", false);
+      },
     });
   }
+  leave() {
+    const obj = this.customer;
+    if (!obj) return;
+    this.tweens.killTweensOf(obj);
+    obj.disableInteractive();
+    this.walkGuest(obj, -obj.displayWidth / 2, true);
+    this.customer = undefined;
+  }
+  pet(id: number) {
+    this.cats.get(id)?.setData("pet", state.time);
+  }
+  cats = new Map<number, Phaser.GameObjects.Image>();
   refresh() {
     layoutTags();
     this.tweens.killAll();
     this.children.removeAll(true);
+    this.cats.clear();
+    this.customer = undefined;
     if (!state.opened) return;
     const { width: w, height: h } = this.scale;
     for (const [i, [x, y]] of Object.entries(state.places)) {
@@ -502,22 +538,14 @@ class Cafe extends Phaser.Scene {
       if (bond < 0) return;
       const [x, y, s] = catPosition(i, w, h);
       const cat = this.add
-        .image(x, y, "cat" + i)
+        .image(x, y, "cat" + i + "-idle")
         .setDepth(4)
         .setDisplaySize(s, s)
         .setInteractive({ useHandCursor: true })
         .on("pointerdown", () => {
           if (!panel.open) care(i);
         });
-      this.tweens.add({
-        targets: cat,
-        scaleY: cat.scaleY * 0.94,
-        y: y + s * 0.03,
-        yoyo: true,
-        repeat: -1,
-        duration: 1150 + i * 120,
-      });
-      cat.setData("home", x);
+      this.cats.set(i, setup(cat, "cat" + i, s));
     });
   }
   lastFrame = performance.now();
@@ -535,24 +563,30 @@ class Cafe extends Phaser.Scene {
       hud();
       save();
     }
-    this.children.list.forEach((obj) => {
-      if (!(obj instanceof Phaser.GameObjects.Image)) return;
-      const k = obj.texture.key;
-      if (!/^(cat|sleep)/.test(k)) return;
-      const id = Number(k.slice(-1));
-      const next =
-        (period() === 4 || (state.time + id * 4) % 20 > 13 ? "sleep" : "cat") +
-        id;
-      if (k !== next) obj.setTexture(next);
-      if (next.startsWith("cat")) {
-        const t = (state.time + id * 4) % 20;
-        obj.x =
-          obj.getData("home") +
-          this.scale.width *
-            (id % 2 ? -0.022 : 0.022) *
-            Math.sin((Math.PI * t) / 13) ** 2;
+    if (this.customer && !this.customer.getData("walking"))
+      pose(this.customer, "idle", state.time);
+    for (const [id, cat] of this.cats) {
+      const { size, home, pet } = cat.data.values;
+      const t = (state.time + id * 3) % 18;
+      const jump = (state.time - pet) / 0.62;
+      const tag = document.querySelector<HTMLElement>(
+        '#tags [data-a="cat:' + id + '"]',
+      );
+      if (jump >= 0 && jump < 1) pose(cat, "happy", jump);
+      else if (period() === 4) pose(cat, "sleep", t);
+      else {
+        const direction = id % 2 ? -1 : 1;
+        const travel = Math.min(size * 0.68, this.scale.width * 0.07);
+        const offset =
+          Phaser.Math.Clamp(t - 4, 0, 1) - Phaser.Math.Clamp(t - 9, 0, 1);
+        cat.x = home + direction * travel * offset;
+        if (offset > 0 && offset < 1) {
+          cat.setFlipX(direction * (t < 9 ? 1 : -1) > 0);
+          pose(cat, "walk", t, t < 9 ? offset : 1 - offset);
+        } else pose(cat, t >= 13 ? "sleep" : "idle", t);
       }
-    });
+      if (tag) tag.style.left = cat.x + "px";
+    }
   }
 }
 hud();

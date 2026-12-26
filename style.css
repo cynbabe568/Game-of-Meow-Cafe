@@ -450,3 +450,49 @@ nav button:first-child {
 #feedback {
   line-height: 26px;
 }
+
+/* Fit the four localized labels without splitting words. */
+nav button {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  flex: 1 0 auto;
+}
+@media (max-width: 480px) {
+  nav {
+    gap: 0;
+    padding: 4px;
+  }
+  nav button {
+    padding-inline: 3px;
+    font-size: clamp(10px, 3.55vw, 14px);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  body {
+    background-position: -36.5dvh center;
+  }
+  section {
+    display: none;
+  }
+  body.playing #counter {
+    display: block;
+    left: 19%;
+    top: 34%;
+    font-size: clamp(11px, 3.4vw, 15px);
+    padding: 5px 8px;
+  }
+}
+.hop {
+  animation: hop 0.65s ease-in-out;
+}
+@keyframes hop {
+  15% {
+    transform: translateY(4px) scale(1.08, 0.92);
+  }
+  45% {
+    transform: translateY(-24px) rotate(-6deg);
+  }
+  80% {
+    transform: translateY(3px) scale(1.06, 0.94);
+  }
+}
