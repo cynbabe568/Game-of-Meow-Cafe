@@ -2,7 +2,7 @@ const cats = ["naihuang", "zhima", "xueqiu", "mashu"];
 const embedded: Record<string, string> = JSON.parse(
   document.getElementById("packed-art")?.textContent || "{}",
 );
-const asset = (file: string) => embedded[file] ?? "/assets/" + file;
+const asset = (file: string) => embedded[file] ?? "assets/" + file;
 export function frames(actor: string) {
   const cat = actor.startsWith("cat"),
     id = Number(actor.at(-1));
