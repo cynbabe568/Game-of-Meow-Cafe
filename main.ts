@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { frames, portrait, pose, setup } from "./animation";
+import { tailFrames, frames, portrait, pose, setup } from "./animation";
 import { readSave } from "./save";
 import { furniture } from "./art";
 import zh from "./locales/zh.json";
@@ -289,13 +289,18 @@ function care(i: number, message = "") {
   );
 }
 function love(n: number) {
-  if (n === 0) {
+  if (n === 0 || n >= 2) {
     scene?.pet(active);
     requestAnimationFrame(() => {
       const hero = panel.querySelector<HTMLImageElement>(".hero");
       if (!hero) return;
       hero.src = portrait(active, "happy");
       hero.classList.add("hop");
+      const hearts = document.createElement("span");
+      hearts.className = "hearts";
+      hearts.textContent = "♥";
+      hero.after(hearts);
+      hearts.onanimationend = () => hearts.remove();
       hero.onanimationend = () => {
         hero.src = portrait(active);
         hero.classList.remove("hop");
@@ -437,6 +442,7 @@ class Cafe extends Phaser.Scene {
   }
   create() {
     scene = this;
+    tailFrames(this);
     this.input.enabled = !panel.open;
     this.scale.on("resize", () => this.refresh());
     this.input.on(
@@ -466,7 +472,7 @@ class Cafe extends Phaser.Scene {
   }
   enter() {
     const { width: w, height: h } = this.scale,
-      s = this.unit * 1.45;
+      s = this.unit * 1.58;
     const y = Math.min(0.72 * h, h - (h < 500 ? 65 : 145)) - s / 2;
     const actor = "guest" + state.guest;
     this.customer = setup(
@@ -483,30 +489,51 @@ class Cafe extends Phaser.Scene {
     bubble.style.top = Math.max(80, y - s / 2 - 62) + "px";
   }
   walkGuest(obj: Phaser.GameObjects.Image, x: number, exit: boolean) {
-    const start = obj.x;
-    obj.setData("walking", true);
+    const duration = Phaser.Math.Clamp(
+      (Math.abs(obj.x - x) / obj.getData("size")) * 510,
+      950,
+      1600,
+    );
+    obj.setData("walking", true).setFlipX(x < obj.x);
+    pose(obj, "walk", 0);
     this.tweens.add({
       targets: obj,
       x,
-      duration: Phaser.Math.Clamp(
-        (Math.abs(start - x) / obj.displayWidth) * 350,
-        600,
-        1450,
-      ),
-      onUpdate: () => pose(obj, "walk", 0, Math.abs(obj.x - start)),
+      duration,
+      onUpdate: (tw: Phaser.Tweens.Tween) =>
+        pose(obj, "walk", tw.elapsed / 1000),
       onComplete: () => {
-        if (exit) obj.destroy();
-        else obj.setData("walking", false);
+        if (exit) {
+          obj.destroy();
+          this.customer = undefined;
+        } else {
+          obj.setData("walking", false).setFlipX(false);
+          if (state.order < 0) this.leave();
+        }
       },
     });
   }
+  chair?: Phaser.GameObjects.Graphics;
   leave() {
     const obj = this.customer;
-    if (!obj) return;
-    this.tweens.killTweensOf(obj);
+    if (!obj || obj.getData("walking")) return;
     obj.disableInteractive();
-    this.walkGuest(obj, -obj.displayWidth / 2, true);
-    this.customer = undefined;
+    obj.setData("seated", state.time);
+    pose(obj, "sit", 0);
+    const s = obj.getData("size");
+    const chair = this.add
+      .graphics({ x: obj.x - s * 0.07, y: obj.y })
+      .setDepth(2);
+    this.chair = chair;
+    chair.fillStyle(0x975c3b);
+    for (const x of [-0.135, 0.095])
+      chair.fillRoundedRect(x * s, -0.21 * s, 0.04 * s, 0.21 * s, 3);
+    chair
+      .fillStyle(0x984c36)
+      .fillRoundedRect(-0.2 * s, -0.28 * s, 0.4 * s, 0.09 * s, 8);
+    chair
+      .fillStyle(0xf6ad82)
+      .fillRoundedRect(-0.19 * s, -0.28 * s, 0.38 * s, 0.065 * s, 7);
   }
   pet(id: number) {
     this.cats.get(id)?.setData("pet", state.time);
@@ -558,20 +585,35 @@ class Cafe extends Phaser.Scene {
       sec = elapsed / 1000;
     state.time += sec;
     if (state.order >= 0) state.age += sec;
-    else if ((state.wait -= sec) <= 0) arrive();
+    else if ((state.wait -= sec) <= 0 && !this.customer) arrive();
     if (previous !== period()) {
       hud();
       save();
     }
-    if (this.customer && !this.customer.getData("walking"))
-      pose(this.customer, "idle", state.time);
+    const guest = this.customer;
+    if (guest && !guest.getData("walking")) {
+      if (state.order >= 0) pose(guest, "idle", state.time);
+      else {
+        const seated = state.time - guest.getData("seated");
+        pose(guest, "sit", seated);
+        if (seated > 1.8) {
+          this.chair?.destroy();
+          this.walkGuest(guest, -guest.getData("size") / 2, true);
+        }
+      }
+    }
     for (const [id, cat] of this.cats) {
       const { size, home, pet } = cat.data.values;
       const t = (state.time + id * 3) % 18;
-      const jump = (state.time - pet) / 0.62;
+      const jump = state.time - pet;
       const tag = document.querySelector<HTMLElement>(
         '#tags [data-a="cat:' + id + '"]',
       );
+      if (tag)
+        tag.classList.toggle(
+          "asleep",
+          !(jump >= 0 && jump < 1) && (period() === 4 || t >= 13),
+        );
       if (jump >= 0 && jump < 1) pose(cat, "happy", jump);
       else if (period() === 4) pose(cat, "sleep", t);
       else {
@@ -581,8 +623,8 @@ class Cafe extends Phaser.Scene {
           Phaser.Math.Clamp(t - 4, 0, 1) - Phaser.Math.Clamp(t - 9, 0, 1);
         cat.x = home + direction * travel * offset;
         if (offset > 0 && offset < 1) {
-          cat.setFlipX(direction * (t < 9 ? 1 : -1) > 0);
-          pose(cat, "walk", t, t < 9 ? offset : 1 - offset);
+          cat.setFlipX(direction * (t < 9 ? 1 : -1) < 0);
+          pose(cat, "walk", t < 9 ? offset : 1 - offset);
         } else pose(cat, t >= 13 ? "sleep" : "idle", t);
       }
       if (tag) tag.style.left = cat.x + "px";

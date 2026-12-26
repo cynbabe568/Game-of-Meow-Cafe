@@ -1,16 +1,16 @@
-# Artist handoff
+# Painted characters
 
-Use a folder per character. Keep transparent PNGs on the same square canvas, e.g. 512 × 512, with a common center and foot baseline near 94% of the height. Leave a small margin for ears and tail. Draw the walk facing left. The game mirrors rightward walks and supplies the vertical bounce, breathing and jump arc. Keep each pose registered to the same ground line.
+The original pack is in meow-cafe-assets.zip. The game uses the extracted, transparent **WebP** files in [public/assets](../public/assets). The pack's original README refers to PNGs and previews from before conversion. The shipped archive contains 54 WebPs and the README.
 
-| Folder | Character |
-| --- | --- |
-| cat0 | 奶黄 · Marmalade |
-| cat1 | 芝麻 · Sesame |
-| cat2 | 雪球 · Snowball |
-| cat3 | 麻薯 · Mochi |
-| guest0, guest1, guest2 | Regular customers |
-| guest3 | Special visitor |
+| In-game ID | File prefix | Role |
+| --- | --- | --- |
+| cat0 | cat-naihuang | 奶黄 · Marmalade |
+| cat1 | cat-zhima | 芝麻 · Sesame |
+| cat2 | cat-xueqiu | 雪球 · Snowball |
+| cat3 | cat-mashu | 麻薯 · Mochi |
+| guest0–2 | visitor-1 through visitor-3 | Regulars |
+| guest3 | visitor-4 | Special visitor |
 
-Each folder needs idle.png, blink.png and walk1.png through walk4.png (left contact, passing, right contact, passing). Blink is an eyes-closed idle pose. Cats also need tail.png (idle with tail swung outward), happy.png and sleep.png. Keep feet aligned even in happy.png. Extra frames can stay in the source artwork folder until their actions are implemented.
+Each prefix takes -idle.webp and -walk-1.webp through -walk-4.webp. Cats also have -happy.webp and -sleep.webp. Guests use -sit.webp after service. Keep the supplied variable widths and common ground line. Walk frames face right and are mirrored for leftward travel. The idle-only cat-niangao and visitor-5 are reserves.
 
-Vite picks up complete sets at build time, including portraits. Incomplete sets keep the temporary SVG frames for that character. Restart the dev server after adding files. Test entering, waiting, serving, leaving, a full 18-second cat cycle, and petting in the care panel.
+The game plays seven frames per second, with breathing anchored at the feet. Happy frames double as brief blinks. The renderer generates five tail-tip positions from each idle image. When changing the art, check the tail location in animation.ts and the seat height in main.ts. A seated visitor holds the snack or drink painted into their pose regardless of the recipe.

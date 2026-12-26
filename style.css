@@ -342,7 +342,7 @@ nav,
   white-space: nowrap;
 }
 #counter {
-  top: 54%;
+  top: 42%;
   left: 15%;
   background: #ffedbf;
   border: 2px solid #73442c;
@@ -494,5 +494,37 @@ nav button {
   }
   80% {
     transform: translateY(3px) scale(1.06, 0.94);
+  }
+}
+.hero {
+  height: min(128px, 20dvh);
+  object-fit: contain;
+}
+.hop {
+  animation-duration: 1s;
+}
+.hearts,
+.asleep:after {
+  position: absolute;
+  animation: drift 1s ease-out forwards;
+  pointer-events: none;
+  color: #e45968;
+  font-size: 25px;
+  text-shadow: 0 1px 2px white;
+}
+.asleep:after {
+  content: "💤";
+  bottom: 180%;
+  right: -8px;
+  animation-iteration-count: infinite;
+  font-size: 18px;
+}
+@keyframes drift {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 8px -35px;
+    opacity: 0;
   }
 }

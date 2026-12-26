@@ -1,62 +1,86 @@
-/// <reference types="vite/client" />
-import { kitten, visitor } from "./art";
-
-// Use one complete set per character. Never mix painted and placeholder poses.
-const files = import.meta.glob<string>("./characters/*/*.png", {
-  eager: true,
-  query: "?inline",
-  import: "default",
-});
-const shared = ["idle", "blink", "walk1", "walk2", "walk3", "walk4"];
-const cache = new Map<string, Record<string, string>>();
+const cats = ["naihuang", "zhima", "xueqiu", "mashu"];
+const embedded: Record<string, string> = JSON.parse(
+  document.getElementById("packed-art")?.textContent || "{}",
+);
+const asset = (file: string) => embedded[file] ?? "/assets/" + file;
 export function frames(actor: string) {
-  const existing = cache.get(actor);
-  if (existing) return existing;
-  const cat = actor.startsWith("cat");
-  const poses = cat ? [...shared, "happy", "sleep", "tail"] : shared;
-  const file = (pose: string) =>
-    files["./characters/" + actor + "/" + pose + ".png"];
-  const painted = poses.every(file);
-  const id = Number(actor.at(-1));
-  const set = Object.fromEntries(
-    poses.map((p) => [
-      p,
-      painted ? file(p) : cat ? kitten(id, p) : visitor(id, p),
-    ]),
+  const cat = actor.startsWith("cat"),
+    id = Number(actor.at(-1));
+  const prefix = cat ? "cat-" + cats[id] : "visitor-" + (id + 1);
+  const actions = [
+    "idle",
+    "walk-1",
+    "walk-2",
+    "walk-3",
+    "walk-4",
+    ...(cat ? ["happy", "sleep"] : ["sit"]),
+  ];
+  return Object.fromEntries(
+    actions.map((p) => [p, asset(prefix + "-" + p + ".webp")]),
   );
-  cache.set(actor, set);
-  return set;
 }
-export const portrait = (id: number, pose = "idle") => frames("cat" + id)[pose];
+export const portrait = (id: number, action = "idle") =>
+  frames("cat" + id)[action];
 type Image = Phaser.GameObjects.Image;
 
-// Anchor every pose at the feet. Advance the gait by ground distance (fraction of trip for cats, pixels for guests).
-export function pose(obj: Image, action: string, t: number, distance = 0) {
-  const { actor, size, floor } = obj.data.values;
-  let lift = 0,
-    stretch = 1;
-  if (action === "walk") {
-    const phase = actor.startsWith("cat")
-      ? distance * 8
-      : distance / (size * 0.23);
-    action = "walk" + (1 + (Math.floor(phase) % 4));
-    lift = 0.042 * Math.sin((Math.PI * phase) / 2) ** 2;
-  } else if (action === "happy") {
-    lift = 0.27 * Math.sin(Math.PI * t);
-  } else {
-    stretch += 0.028 * Math.sin(t * 3);
-    if (action === "idle") {
-      if (t % 3.6 < 0.16) action = "blink";
-      else if (actor.startsWith("cat") && t % 1.4 < 0.56) action = "tail";
-    } else if (action === "sleep") stretch *= 0.79;
-  }
-  const key = actor + "-" + action;
-  if (obj.texture.key !== key) obj.setTexture(key);
-  obj.setDisplaySize(size, size * stretch);
-  obj.y = floor - size * (stretch / 2 + lift);
+// Each curled tail ends just below the front paws. Lift only its tip,
+// tapering toward the rump and paws so the body stays planted.
+export function tailFrames(scene: Phaser.Scene) {
+  cats.forEach((_, id) => {
+    const key = "cat" + id;
+    const src = scene.textures
+      .get(key + "-idle")
+      .getSourceImage() as HTMLImageElement;
+    const w = src.width,
+      h = src.height,
+      top = Math.floor(h * 0.81);
+    for (let level = 1; level <= 5; level++) {
+      const tex = scene.textures.createCanvas(key + "-tail" + level, w, h)!;
+      const ctx = tex.context;
+      ctx.drawImage(src, 0, 0, w, top, 0, 0, w, top);
+      for (let x = 0; x < w; x++) {
+        const weight = Math.exp(-Math.pow((x / w - 0.65) / 0.15, 2));
+        const lift = Math.round(weight * level * h * 0.012);
+        ctx.drawImage(src, x, top, 1, h - top, x, top, 1, h - top - lift);
+      }
+      tex.refresh();
+    }
+  });
 }
 export function setup(obj: Image, actor: string, size: number) {
-  obj.setData({ actor, size, floor: obj.y + size / 2, home: obj.x });
-  obj.setDisplaySize(size, size);
+  obj.setData({ actor, size, home: obj.x });
+  obj.setOrigin(0.5, 1);
+  obj.y += size / 2;
+  obj.setData("floor", obj.y);
+  pose(obj, "idle", 0);
   return obj;
+}
+export function pose(obj: Image, action: string, t: number) {
+  const { actor, size, floor } = obj.data.values;
+  const cat = actor.startsWith("cat");
+  let lift = 0,
+    scale = 1;
+  if (action === "walk") {
+    action = "walk-" + (1 + (Math.floor(t * 7) % 4));
+  } else if (action === "happy") {
+    lift = 0.25 * Math.sin(Math.PI * Math.min(1, t / 0.58));
+  } else {
+    scale += 0.01 * (1 - Math.cos(t * Math.PI));
+    if (cat && action === "idle") {
+      if (t % 4 > 3.76) action = "happy";
+      else {
+        const wag = Math.round(
+          5 * Math.sin(Math.PI * Math.min(1, (t % 2.4) / 1.3)) ** 2,
+        );
+        if (wag) action = "tail" + wag;
+      }
+    }
+  }
+  const key = actor + "-" + action;
+  if (obj.texture.key !== key) {
+    obj.setTexture(key);
+    if (obj.input) obj.input.hitArea.setTo(0, 0, obj.width, obj.height);
+  }
+  obj.setScale(size / obj.height, (size / obj.height) * scale);
+  obj.y = floor - size * lift;
 }
