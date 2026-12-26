@@ -1,1 +1,1 @@
-import { defineConfig } from "vite";export default defineConfig({  base: "/meow-cafe/",});
+import { defineConfig } from "vite"; export default defineConfig({ base: "/Game-of-Meow-Cafe/" });
