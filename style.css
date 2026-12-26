@@ -577,8 +577,7 @@ nav button {
 }
 @media (aspect-ratio > 1/1) and (max-width: 780px), (aspect-ratio > 21/9) {
   section {
-    color: transparent;
-    text-shadow: none;
+    color: #fff3ce;
   }
   header {
     left: 2%;
@@ -697,5 +696,17 @@ nav button {
   body.playing #counter {
     font-size: 12px;
     padding: 4px 6px;
+  }
+}
+
+/* Menu board: real localized menu over the painted board, portrait too.
+   Follows the panorama pan so it stays glued to the background board. */
+@media (max-aspect-ratio: 1/1) {
+  section {
+    display: flex;
+    left: calc(-31.2dvh + var(--pan, 0px));
+    top: 3.2dvh;
+    width: 30.74dvh;
+    height: 30dvh;
   }
 }
