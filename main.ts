@@ -48,6 +48,9 @@ const state = {
   wait: 0,
   seenGuest: false,
 };
+let servedDish = 0;
+const sitAction = () =>
+  servedDish === 3 ? "sit-cake" : servedDish === 4 ? "sit-pudding" : "sit-coffee";
 let chosen = false,
   storage = true;
 try {
@@ -245,6 +248,7 @@ function serve() {
   state.xp += has(4) ? 2 : 1;
   state.wait =
     (period() === 1 ? 2 : 4) / (owns(3) ? 1.15 : 1) / (has(1) ? 2 : 1);
+  servedDish = i;
   state.order = -1;
   selection.clear();
   panel.close();
@@ -621,7 +625,7 @@ class Cafe extends Phaser.Scene {
     if (!obj || obj.getData("walking")) return;
     obj.disableInteractive();
     obj.setData("seated", elapsed);
-    pose(obj, "sit", 0);
+    pose(obj, sitAction(), 0);
     const s = obj.getData("size");
     const chair = this.add
       .graphics({ x: obj.x - s * 0.07, y: obj.getData("floor") })
@@ -722,7 +726,7 @@ class Cafe extends Phaser.Scene {
         const seated =
           guest.getData("seated") + (panel.open ? 0 : Math.min(sec, 0.25));
         guest.setData("seated", seated);
-        pose(guest, "sit", seated);
+        pose(guest, sitAction(), seated);
         if (seated >= 4.5) {
           this.chair?.destroy();
           this.walkGuest(guest, true);

@@ -1,8 +1,9 @@
+import { seatedArt } from "./seated-art";
 const cats = ["naihuang", "zhima", "xueqiu", "mashu"];
 const embedded: Record<string, string> = JSON.parse(
   document.getElementById("packed-art")?.textContent || "{}",
 );
-const asset = (file: string) => embedded[file] ?? "assets/" + file;
+const asset = (file: string) => seatedArt[file] ?? embedded[file] ?? "assets/" + file;
 export function frames(actor: string) {
   const cat = actor.startsWith("cat"),
     id = Number(actor.at(-1));
@@ -13,7 +14,7 @@ export function frames(actor: string) {
     "walk-2",
     "walk-3",
     "walk-4",
-    ...(cat ? ["happy", "sleep"] : ["sit"]),
+    ...(cat ? ["happy", "sleep"] : ["sit", "sit-coffee", "sit-cake", "sit-pudding"]),
   ];
   return Object.fromEntries(
     actions.map((p) => [p, asset(prefix + "-" + p + ".webp")]),
