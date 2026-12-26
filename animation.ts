@@ -23,6 +23,30 @@ export const portrait = (id: number, action = "idle") =>
   frames("cat" + id)[action];
 type Image = Phaser.GameObjects.Image;
 
+// Measure the lower edge once per source frame. Ignore faint fringe pixels.
+// Tail variants share idle contact so moving the tail cannot lift the body.
+const margins = new WeakMap<Phaser.Textures.Texture, number>();
+const strip = document.createElement("canvas");
+const context = strip.getContext("2d", { willReadFrequently: true })!;
+function bottomMargin(texture: Phaser.Textures.Texture) {
+  const cached = margins.get(texture);
+  if (cached !== undefined) return cached;
+  const src = texture.getSourceImage() as HTMLImageElement;
+  const w = (strip.width = src.width);
+  const h = (strip.height = Math.ceil(src.height * 0.15));
+  context.drawImage(src, 0, h - src.height);
+  const pixels = context.getImageData(0, 0, w, h).data;
+  let margin = 0;
+  for (let a = pixels.length - 1; a >= 0; a -= 4) {
+    if (pixels[a] > 100) {
+      margin = h - 1 - Math.floor(a / (4 * w));
+      break;
+    }
+  }
+  margins.set(texture, margin);
+  return margin;
+}
+
 // Each curled tail ends just below the front paws. Lift only its tip,
 // tapering toward the rump and paws so the body stays planted.
 export function tailFrames(scene: Phaser.Scene) {
@@ -82,5 +106,8 @@ export function pose(obj: Image, action: string, t: number) {
     if (obj.input) obj.input.hitArea.setTo(0, 0, obj.width, obj.height);
   }
   obj.setScale(size / obj.height, (size / obj.height) * scale);
-  obj.y = floor - size * lift;
+  const source = action.startsWith("tail")
+    ? obj.scene.textures.get(actor + "-idle")
+    : obj.texture;
+  obj.y = floor + bottomMargin(source) * obj.scaleY - size * lift;
 }

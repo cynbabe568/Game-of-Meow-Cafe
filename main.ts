@@ -97,7 +97,7 @@ function layoutTags() {
     .map((bond, i) => {
       if (!state.opened || bond < 0) return "";
       const [x, y, s] = catPosition(i, w, h);
-      return `<button class="tag" data-a="cat:${i}" style="top:${y + s / 2 - 6}px;left:${x}px">${l.names[i]} <b>♥ ${bond}</b></button>`;
+      return `<button class="tag" data-a="cat:${i}" style="top:${y + s / 2 + 2}px;left:${x}px">${l.names[i]} <b>♥ ${bond}</b></button>`;
     })
     .join("");
 }
@@ -106,6 +106,7 @@ function catPosition(i: number, w: number, h: number) {
   const x = w * [0.375, 0.625, 0.125, 0.875][i];
   const y =
     Math.min(h * 0.87, h - (h <= 500 ? 85 : 134)) -
+    8 -
     size / 2 -
     (i > 1 ? size * 0.48 : 0);
   return [x, y, size];
@@ -540,7 +541,7 @@ class Cafe extends Phaser.Scene {
     pose(obj, "sit", 0);
     const s = obj.getData("size");
     const chair = this.add
-      .graphics({ x: obj.x - s * 0.07, y: obj.y })
+      .graphics({ x: obj.x - s * 0.07, y: obj.getData("floor") })
       .setDepth(2);
     this.chair = chair;
     chair.fillStyle(0x975c3b);
