@@ -1,5 +1,6 @@
+import { floorPlan, catSpot as catPosition } from "./floor";
 import Phaser from "phaser";
-import { tailFrames, frames, portrait, pose, setup } from "./animation";
+import { headY, tailFrames, frames, portrait, pose, setup } from "./animation";
 import { readSave } from "./save";
 import { furniture } from "./art";
 import zh from "./locales/zh.json";
@@ -78,20 +79,20 @@ let scene: Cafe | undefined,
   toastTimer = 0;
 // Portrait panorama pan: shifts background, scene camera and DOM overlays
 // together; header/nav stay fixed. pan=0 is the original framing.
-let pan = 0;
+let pan = floorPlan(innerWidth, innerHeight).homePan;
 const panRange = (): [number, number] => {
   const w = innerWidth,
     h = innerHeight;
   if (w > h) return [0, 0];
-  return [-(h * (16 / 9) - w) + h * 0.365, h * 0.365];
+  return [-(h * (1672 / 941) - w) + h * 0.365, h * 0.365];
 };
 function applyPan() {
   const [lo, hi] = panRange();
   pan = Math.min(hi, Math.max(lo, pan));
   document.body.style.setProperty("--pan", pan + "px");
   scene?.cameras.main.setScroll(-pan, 0);
-  scene?.positionBubble();
   layoutTags();
+  scene?.positionBubble();
 }
 function toast(message: string) {
   out.hidden = false;
@@ -112,26 +113,17 @@ function save() {
 function layoutTags() {
   const w = innerWidth,
     h = innerHeight;
-  $("#tags").innerHTML = state.bond
-    .map((bond, i) => {
-      if (!state.opened || bond < 0) return "";
-      const [x, y, s] = catPosition(i, w, h);
-      return `<button class="tag" data-a="cat:${i}" style="top:${y + s / 2 + 2}px;left:${x + pan}px">${l.names[i]} <b>♥ ${bond}</b></button>`;
-    })
-    .join("") +
+  $("#tags").innerHTML =
+    state.bond
+      .map((bond, i) => {
+        if (!state.opened || bond < 0) return "";
+        const [x, y, s] = catPosition(i, w, h);
+        return `<button class="tag" data-a="cat:${i}" style="top:${y + s / 2 + 2}px;left:${x + pan}px">${l.names[i]} <b>♥ ${bond}</b></button>`;
+      })
+      .join("") +
     (state.opened && (state.order >= 0 || scene?.customer)
       ? `<button class="tag guest-tag" id="guest-tag" data-a="prep">${l.guest} · ${l.guestNames[state.guest]}</button>`
       : "");
-}
-function catPosition(i: number, w: number, h: number) {
-  const size = 0.85 * Math.min(w * 0.21, h * 0.16, 156);
-  const x = w * [0.375, 0.625, 0.125, 0.875][i];
-  const y =
-    Math.min(h * 0.87, h - (h <= 500 ? 85 : 134)) -
-    8 -
-    size / 2 -
-    (i > 1 && w > h ? size * 0.48 : 0);
-  return [x, y, size];
 }
 function hud() {
   document.body.classList.toggle("playing", state.opened);
@@ -161,8 +153,7 @@ function hud() {
     .map(([a, icon, name]) => `<button data-a="${a}">${icon}${name}</button>`)
     .join("");
   bubble.hidden = !state.opened || (state.order < 0 && !scene?.customer);
-  bubble.innerHTML =
-    state.order < 0 ? l.thanks : label(state.order) + " ›";
+  bubble.innerHTML = state.order < 0 ? l.thanks : label(state.order) + " ›";
   bubble.dataset.a = state.order < 0 ? "" : "prep";
   scene?.positionBubble();
 }
@@ -493,17 +484,14 @@ class Cafe extends Phaser.Scene {
     tailFrames(this);
     this.input.enabled = !panel.open;
     this.input.dragDistanceThreshold = 10;
-    this.scale.on("resize", () => this.refresh());
+    this.scale.on("resize", () => {
+      pan = floorPlan(innerWidth, innerHeight).homePan;
+      this.refresh();
+    });
     this.input.on(
       "drag",
       (_: unknown, obj: Phaser.GameObjects.Image, x: number, y: number) => {
-        const r = obj.displayWidth / 2;
-        obj.x = Phaser.Math.Clamp(x, r, this.scale.width - r);
-        obj.y = Phaser.Math.Clamp(
-          y,
-          r + 68,
-          this.scale.height - r - (this.scale.height < 500 ? 0 : 92),
-        );
+        this.positionDecor(obj, x, y);
       },
     );
     this.input.on("dragend", (_: unknown, obj: Phaser.GameObjects.Image) => {
@@ -519,43 +507,65 @@ class Cafe extends Phaser.Scene {
   get unit() {
     return Math.min(this.scale.width * 0.22, this.scale.height * 0.18, 170);
   }
-  seatX = 0;
+  get plan() {
+    return floorPlan(this.scale.width, this.scale.height);
+  }
+  // Keep movable furniture out of the walking and seating corridor.
+  positionDecor(obj: Phaser.GameObjects.Image, x: number, y: number) {
+    const { laneLeft, laneRight, front, size } = this.plan;
+    const r = obj.displayWidth / 2;
+    const w = this.scale.width,
+      h = this.scale.height;
+    const [lo, hi] = panRange();
+    let px = Phaser.Math.Clamp(x, r - hi, w - r - lo);
+    const py = Phaser.Math.Clamp(y, r + 68, h - r - (h < 500 ? 0 : 92));
+    if (
+      py + r > front - size - 110 &&
+      py - r < front + 6 &&
+      px + r > laneLeft &&
+      px - r < laneRight
+    ) {
+      const left = laneLeft - r,
+        right = laneRight + r;
+      px = px - left < right - px ? left : right;
+    }
+    obj.setPosition(px, py);
+  }
+
   positionBubble() {
     if (!this.customer) return;
-    const head =
-      this.customer.getData("floor") - this.customer.getData("size") * 1.02;
+    bubble.dataset.phase = this.customer.getData("walking")
+      ? this.customer.getData("seated") === undefined
+        ? "enter"
+        : "exit"
+      : state.order < 0
+        ? "sit"
+        : "wait";
+    const head = headY(this.customer);
     const x = this.customer.x + pan;
     // Name tag sits just above the guest's head, speech bubble above the
     // tag, so the tag never covers the cat at the guest's feet.
     const gtag = document.getElementById("guest-tag");
     const tagH = gtag?.offsetHeight || 30;
-    let bubbleTop = head - 6 - tagH - 14 - bubble.offsetHeight;
-    if (bubbleTop < 70) bubbleTop = 70;
+    let bubbleTop = head - 10 - tagH - 14 - bubble.offsetHeight;
+    bubbleTop = Math.max(8, bubbleTop);
     if (!bubble.hidden) {
       bubble.style.left = x + "px";
       bubble.style.top = bubbleTop + "px";
     }
     if (gtag) {
+      gtag.style.opacity = String(this.customer.alpha);
+      bubble.style.opacity = String(this.customer.alpha);
       gtag.style.left = x + "px";
       gtag.style.top = bubbleTop + bubble.offsetHeight + 12 + "px";
     }
   }
   enter(resume?: number) {
-    const { width: w, height: h } = this.scale;
-    this.seatX = w * (w <= h ? 0.42 : 0.38);
-    const [, catY, catSize] = catPosition(3, w, h);
-    const floor = Math.min(h * 0.72, catY + catSize / 2 - 12);
-    const s = Math.min(
-      this.unit * 1.58 * 1.4,
-      Math.max(84, (floor - 142) / 1.02),
-    );
+    const { stop, entry, back, front, size: s } = this.plan;
+    const floor = resume === undefined ? back : front;
     const y = floor - s / 2;
     const actor = "guest" + state.guest;
-    this.customer = setup(
-      this.add.image(w + s / 2, y, actor + "-idle"),
-      actor,
-      s,
-    )
+    this.customer = setup(this.add.image(entry, y, actor + "-idle"), actor, s)
       .setDepth(3)
       .setInteractive({ useHandCursor: true })
       .on("pointerup", (p: Phaser.Input.Pointer) => {
@@ -563,10 +573,10 @@ class Cafe extends Phaser.Scene {
           prep();
       });
     if (resume !== undefined) {
-      this.customer.x = this.seatX;
+      this.customer.x = stop;
       this.sit(resume);
     } else {
-      this.walkGuest(this.customer, this.seatX, false);
+      this.walkGuest(this.customer, false);
       if (!state.seenGuest) {
         state.seenGuest = true;
         toast(l.arrived);
@@ -576,20 +586,24 @@ class Cafe extends Phaser.Scene {
     }
     this.positionBubble();
   }
-  walkGuest(obj: Phaser.GameObjects.Image, x: number, exit: boolean) {
-    const duration = Phaser.Math.Clamp(
-      (Math.abs(obj.x - x) / obj.getData("size")) * 510,
-      950,
-      1600,
-    );
-    obj.setData("walking", true).setFlipX(x < obj.x);
-    pose(obj, "walk", 0);
+  walkGuest(obj: Phaser.GameObjects.Image, exit: boolean) {
+    const { entry, stop, back, front, size } = this.plan;
+    obj.setData("walking", true).setFlipX(!exit);
+    const progress = { t: 0 };
+    const step = () => {
+      const depth = exit ? 1 - progress.t : progress.t;
+      obj.x = entry + (stop - entry) * depth;
+      obj.setData("floor", back + (front - back) * depth);
+      obj.setData("size", size * (0.89 + 0.11 * depth));
+      obj.setAlpha(Math.min(1, depth * 6));
+      pose(obj, "walk", progress.t * 1.25);
+    };
+    step();
     this.tweens.add({
-      targets: obj,
-      x,
-      duration,
-      onUpdate: (tw: Phaser.Tweens.Tween) =>
-        pose(obj, "walk", tw.elapsed / 1000),
+      targets: progress,
+      t: 1,
+      duration: 1250,
+      onUpdate: step,
       onComplete: () => {
         if (exit) {
           obj.destroy();
@@ -643,15 +657,15 @@ class Cafe extends Phaser.Scene {
     for (const [i, [x, y]] of Object.entries(state.places)) {
       const s = this.unit * (i === "0" ? 0.85 : 1.25);
       const obj = this.add
-        .image(
-          Phaser.Math.Clamp(x * w, s / 2, w - s / 2),
-          Math.min(y * h, h - s / 2 - (h < 500 ? 0 : 92)),
-          "decor" + i,
-        )
+        .image(x * w, y * h, "decor" + i)
         .setName(i)
         .setDisplaySize(s, s)
         .setInteractive({ draggable: true, useHandCursor: true })
-        .on("pointerdown", () => { decorDrag = true; toast("✥ " + l.drag); });
+        .on("pointerdown", () => {
+          decorDrag = true;
+          toast("✥ " + l.drag);
+        });
+      this.positionDecor(obj, x * w, y * h);
     }
     if (state.order >= 0 || resume !== undefined) this.enter(resume);
     state.bond.forEach((bond, i) => {
@@ -693,7 +707,7 @@ class Cafe extends Phaser.Scene {
       bubble.hidden = false;
       this.positionBubble();
     }
-    if (arrowUntil > performance.now() && guest) {
+    if (arrowUntil > performance.now() && guest && state.order >= 0) {
       arrow.style.display = "";
       arrow.style.left = guest.x + pan + "px";
       arrow.style.top = Math.max(64, bubble.offsetTop - 42) + "px";
@@ -702,8 +716,7 @@ class Cafe extends Phaser.Scene {
       if (state.order >= 0) {
         guest.setFlipX(true);
         pose(guest, "wait", state.time);
-      }
-      else {
+      } else {
         // Count visible frames only. A dialog or long background stall must
         // never consume the whole meal behind the player's back.
         const seated =
@@ -712,11 +725,7 @@ class Cafe extends Phaser.Scene {
         pose(guest, "sit", seated);
         if (seated >= 4.5) {
           this.chair?.destroy();
-          this.walkGuest(
-            guest,
-            this.scale.width + guest.getData("size") / 2,
-            true,
-          );
+          this.walkGuest(guest, true);
         }
       }
     }
@@ -735,9 +744,9 @@ class Cafe extends Phaser.Scene {
       if (jump >= 0 && jump < 1) pose(cat, "happy", jump);
       else if (period() === 4) pose(cat, "sleep", t);
       else {
-        const direction = id === 2 || id % 2 ? -1 : 1;
+        const direction = id === 0 || id === 3 ? -1 : 1;
         const travel = Math.min(
-          size * 0.68,
+          size * 0.3,
           this.scale.width * (this.scale.width <= 700 ? 0.032 : 0.055),
         );
         const offset =
@@ -748,7 +757,7 @@ class Cafe extends Phaser.Scene {
           pose(cat, "walk", t < 9 ? offset : 1 - offset);
         } else pose(cat, t >= 13 ? "sleep" : "idle", t);
       }
-      if (tag) tag.style.left = (this.scale.width <= 700 ? home : cat.x) + pan + "px";
+      if (tag) tag.style.left = cat.x + pan + "px";
     }
   }
 }

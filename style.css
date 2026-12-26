@@ -645,14 +645,57 @@ nav button {
   animation: guest-bounce 0.7s ease-in-out infinite alternate;
 }
 @keyframes guest-bounce {
-  from { translate: 0 0; }
-  to { translate: 0 10px; }
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 10px;
+  }
 }
 @media (max-aspect-ratio: 1/1) {
   body {
     background-position: calc(-36.5dvh + var(--pan, 0px)) center;
   }
   body.playing #counter {
-    left: calc(9.3dvh + var(--pan, 0px));
+    left: calc(22dvh - 13vw + var(--pan, 0px));
+  }
+}
+/* Leave the full lane above the character available to the order stack. */
+#guest-tag {
+  max-width: none;
+  white-space: nowrap;
+  min-height: 24px;
+}
+#bubble {
+  white-space: nowrap;
+  max-width: none;
+}
+@media (max-width: 650px), (max-height: 500px) {
+  #bubble {
+    font-size: clamp(11px, 3.5vw, 14px);
+    padding: 5px 8px;
+    min-height: 36px;
+  }
+  #guest-tag {
+    font-size: 12px;
+  }
+}
+@media (min-aspect-ratio: 2/1) {
+  body {
+    background-size: 100% 100%;
+  }
+}
+
+@media (orientation: landscape) {
+  output {
+    left: 77%;
+    max-width: 42%;
+    top: max(72px, 17%);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  body.playing #counter {
+    font-size: 12px;
+    padding: 4px 6px;
   }
 }

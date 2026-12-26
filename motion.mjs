@@ -62,7 +62,7 @@ async function checkMeal() {
   console.log("Seated for", ms, "ms");
   assert.ok(ms >= 4300 && ms < 10000);
 }
-await seen("visitor-1-idle");
+await p.waitForSelector('#bubble[data-phase="wait"]');
 for (const n of [1, 2, 3, 4]) await seen("visitor-1-walk-" + n);
 await p.locator("#bubble").click();
 for (const a of ["item:0", "item:1", "serve"])
@@ -93,7 +93,7 @@ for (let i = 1; i <= 3; i++) {
   ][i - 1];
   await p.setViewportSize({ width, height });
   await p.goto(url + "?" + i);
-  await seen("visitor-" + (i + 1) + "-idle");
+  await p.waitForSelector('#bubble[data-phase="wait"]');
   await p.screenshot({ path: "/tmp/order" + i + ".png" });
   const clear = await p.evaluate(() => {
     const b = document.querySelector("#bubble").getBoundingClientRect();

@@ -47,6 +47,25 @@ function bottomMargin(texture: Phaser.Textures.Texture) {
   return margin;
 }
 
+// Align the label to the painted head, including the extra clear space
+// above seated poses. Each source frame is measured only once.
+const tops = new WeakMap<Phaser.Textures.Texture, number>();
+export function headY(obj: Image) {
+  let top = tops.get(obj.texture);
+  if (top === undefined) {
+    const src = obj.texture.getSourceImage() as HTMLImageElement;
+    strip.width = src.width;
+    strip.height = src.height;
+    context.drawImage(src, 0, 0);
+    const pixels = context.getImageData(0, 0, src.width, src.height).data;
+    let a = 3;
+    while (a < pixels.length && pixels[a] <= 100) a += 4;
+    top = Math.floor(a / (4 * src.width));
+    tops.set(obj.texture, top);
+  }
+  return obj.y - (obj.height - top) * obj.scaleY;
+}
+
 // Each curled tail ends just below the front paws. Lift only its tip,
 // tapering toward the rump and paws so the body stays planted.
 export function tailFrames(scene: Phaser.Scene) {

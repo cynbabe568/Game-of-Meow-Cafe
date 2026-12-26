@@ -32,10 +32,14 @@ await p.locator('[data-a="lang:fr"]').tap();
 await click("start");
 await p.waitForTimeout(1500);
 await p.screenshot({ path: "/tmp/game.png" });
-await p.touchscreen.tap(142, 680);
+const tapActor = async (selector, dy) => {
+  const box = await p.locator(selector).boundingBox();
+  await p.touchscreen.tap(box.x + box.width / 2, box.y + dy);
+};
+await tapActor('#tags [data-a="cat:0"]', -30);
 await p.waitForSelector('[data-a="love:0"]');
 await click("close");
-await p.touchscreen.tap(195, 550);
+await tapActor("#guest-tag", 110);
 await p.waitForSelector('[data-a="serve"]');
 await click("close");
 await p.locator("nav button").first().tap();
@@ -61,7 +65,7 @@ for (const lang of ["en", "zh", "ja", "fr"]) {
   await click("languages");
   await click("lang:" + lang);
   await click("close");
-  await p.waitForSelector("#bubble");
+  await p.waitForSelector('#bubble[data-phase="wait"]');
   for (const a of ["prep", "shop", "progress", "cats"]) {
     await click(a);
     assert.deepEqual(
@@ -80,7 +84,7 @@ await p.waitForTimeout(1300);
 await p.screenshot({ path: "/tmp/desk.png" });
 assert.deepEqual(errors, []);
 for (let n = 1; n < 8; n++) {
-  await p.waitForSelector("#bubble");
+  await p.waitForSelector('#bubble[data-phase="wait"]');
   const order = (await read()).order;
   await click("prep");
   for (const j of [
