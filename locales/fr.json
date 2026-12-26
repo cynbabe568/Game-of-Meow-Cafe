@@ -1,0 +1,92 @@
+{
+  "language": "Français",
+  "title": "Café Miaou",
+  "choose": "Choisir la langue",
+  "settings": "Réglages",
+  "help": "Comment jouer",
+  "intro": "Vous héritez d’un petit café de quartier. Caramel et 500 pièces vous attendent !",
+  "guide": "Touchez la bulle, choisissez les ingrédients et servez. Un service rapide rapporte un pourboire, mais personne ne s’impatiente. Touchez un chat pour le câliner. Faites glisser vos meubles pour les placer.",
+  "start": "Ouvrir le café",
+  "day": "Jour #",
+  "times": [
+    "Matin",
+    "Midi",
+    "Après-midi",
+    "Soir",
+    "Nuit"
+  ],
+  "level": "Niv. #",
+  "orders": "Préparer",
+  "cats": "Chats",
+  "decor": "Déco",
+  "progress": "Progrès",
+  "menu": [
+    "Café américain",
+    "Latte glacé",
+    "Matcha latte",
+    "Gâteau aux fraises",
+    "Flan patte de chat"
+  ],
+  "items": [
+    "Grains de café",
+    "Eau",
+    "Lait",
+    "Glaçons",
+    "Matcha",
+    "Fraises",
+    "Crème",
+    "Génoise",
+    "Œuf",
+    "Sucre"
+  ],
+  "ask": "Je voudrais…",
+  "serve": "Servir",
+  "retry": "Vérifiez la recette. Retouchez un ingrédient pour le retirer.",
+  "wait": "Quelqu’un arrive…",
+  "thanks": "Un délice, merci !",
+  "tip": "Pourboire",
+  "names": [
+    "Caramel",
+    "Sésame",
+    "Flocon",
+    "Mochi"
+  ],
+  "traits": [
+    "Gourmand · pourboires +10 %",
+    "Distant · attire une riche cliente",
+    "Doux · délai de pourboire +20 %",
+    "Joueur · fréquentation +15 %"
+  ],
+  "pet": "Caresser",
+  "feed": "Nourrir",
+  "brush": "Brosser",
+  "adopt": "Adopter",
+  "purr": "Ronron…",
+  "food": [
+    "Croquettes",
+    "Friandises",
+    "Poisson séché"
+  ],
+  "story": "Pour la première fois, votre chat s’endort sur vos genoux.",
+  "shop": [
+    "Plante en pot",
+    "Table et chaises",
+    "Canapé crème",
+    "Arbre à chat",
+    "Petit piano"
+  ],
+  "effects": [
+    "Pourboire +1",
+    "Arrivées plus rapides",
+    "Pourboire +5",
+    "Affection +2",
+    "Expérience doublée"
+  ],
+  "drag": "Faites glisser les meubles pour les placer",
+  "reviews": "Avis positifs",
+  "saved": "Sauvegarde automatique dans ce navigateur",
+  "error": "Sauvegarde impossible. Autorisez le stockage local.",
+  "rich": "Ce soir, c’est moi qui invite !",
+  "gift": "Votre chat vous offre un cadeau !",
+  "close": "Fermer"
+}

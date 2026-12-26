@@ -1,0 +1,92 @@
+{
+  "language": "English",
+  "title": "Meow Café",
+  "choose": "Choose a language",
+  "settings": "Settings",
+  "help": "How to play",
+  "intro": "You’ve inherited a sleepy little café. Start with Marmalade and 500 coins!",
+  "guide": "Tap an order, pick the ingredients and serve. Quick service earns tips, but nobody minds waiting. Tap a cat for cuddles or buy furniture and drag it into place.",
+  "start": "Open café",
+  "day": "Day #",
+  "times": [
+    "Morning",
+    "Noon",
+    "Afternoon",
+    "Evening",
+    "Night"
+  ],
+  "level": "Lv. #",
+  "orders": "Prepare",
+  "cats": "Cats",
+  "decor": "Decor",
+  "progress": "Growth",
+  "menu": [
+    "Americano",
+    "Iced latte",
+    "Matcha latte",
+    "Strawberry cake",
+    "Paw pudding"
+  ],
+  "items": [
+    "Coffee beans",
+    "Water",
+    "Milk",
+    "Ice",
+    "Matcha",
+    "Strawberries",
+    "Cream",
+    "Sponge cake",
+    "Egg",
+    "Sugar"
+  ],
+  "ask": "Could I get…",
+  "serve": "Serve",
+  "retry": "Check the recipe. Tap again to remove an ingredient.",
+  "wait": "Someone’s on the way…",
+  "thanks": "Delicious, thank you!",
+  "tip": "Tip",
+  "names": [
+    "Marmalade",
+    "Sesame",
+    "Snowball",
+    "Mochi"
+  ],
+  "traits": [
+    "Foodie · 10% bigger tips",
+    "Aloof · attracts a wealthy guest",
+    "Gentle · 20% more time for tips",
+    "Playful · 15% more visitors"
+  ],
+  "pet": "Pet",
+  "feed": "Feed",
+  "brush": "Brush",
+  "adopt": "Adopt",
+  "purr": "Purrr…",
+  "food": [
+    "Kibble",
+    "Treats",
+    "Dried fish"
+  ],
+  "story": "For the first time, your cat falls asleep in your lap.",
+  "shop": [
+    "Potted plant",
+    "Wooden dining set",
+    "Cream sofa",
+    "Cat tree",
+    "Little piano"
+  ],
+  "effects": [
+    "Tips +1",
+    "Faster arrivals",
+    "Tips +5",
+    "Bond gain +2",
+    "Double XP"
+  ],
+  "drag": "Drag furniture to arrange it",
+  "reviews": "Happy guests",
+  "saved": "Autosaved in this browser",
+  "error": "Can’t save. Allow site storage.",
+  "rich": "It’s my treat tonight!",
+  "gift": "Your cat brought a gift!",
+  "close": "Close"
+}
