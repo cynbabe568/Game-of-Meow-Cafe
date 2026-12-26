@@ -521,11 +521,24 @@ class Cafe extends Phaser.Scene {
   }
   seatX = 0;
   positionBubble() {
-    if (!this.customer || bubble.hidden) return;
+    if (!this.customer) return;
     const head =
       this.customer.getData("floor") - this.customer.getData("size") * 1.02;
-    bubble.style.left = this.customer.x + pan + "px";
-    bubble.style.top = Math.max(78, head - bubble.offsetHeight - 18) + "px";
+    const x = this.customer.x + pan;
+    // Name tag sits just above the guest's head, speech bubble above the
+    // tag, so the tag never covers the cat at the guest's feet.
+    const gtag = document.getElementById("guest-tag");
+    const tagH = gtag?.offsetHeight || 30;
+    let bubbleTop = head - 6 - tagH - 14 - bubble.offsetHeight;
+    if (bubbleTop < 70) bubbleTop = 70;
+    if (!bubble.hidden) {
+      bubble.style.left = x + "px";
+      bubble.style.top = bubbleTop + "px";
+    }
+    if (gtag) {
+      gtag.style.left = x + "px";
+      gtag.style.top = bubbleTop + bubble.offsetHeight + 12 + "px";
+    }
   }
   enter(resume?: number) {
     const { width: w, height: h } = this.scale;
@@ -674,13 +687,7 @@ class Cafe extends Phaser.Scene {
     }
     const guest = this.customer;
     const gtag = document.getElementById("guest-tag");
-    if (gtag) {
-      gtag.style.display = guest ? "" : "none";
-      if (guest) {
-        gtag.style.left = guest.x + pan + "px";
-        gtag.style.top = guest.getData("floor") + 4 + "px";
-      }
-    }
+    if (gtag) gtag.style.display = guest ? "" : "none";
     if (!guest) bubble.hidden = true;
     else if (state.opened && !panel.open) {
       bubble.hidden = false;
@@ -689,8 +696,7 @@ class Cafe extends Phaser.Scene {
     if (arrowUntil > performance.now() && guest) {
       arrow.style.display = "";
       arrow.style.left = guest.x + pan + "px";
-      arrow.style.top =
-        guest.getData("floor") - guest.getData("size") - 64 + "px";
+      arrow.style.top = Math.max(64, bubble.offsetTop - 42) + "px";
     } else arrow.style.display = "none";
     if (guest && !guest.getData("walking")) {
       if (state.order >= 0) {
