@@ -1,6 +1,8 @@
-# 《喵呜咖啡馆》 · Meow Café v0.1
+# Game of Meow Cafe · 《喵呜咖啡馆》
 
-A private, single-player playtest for the owner and friends A and B. No public deployment, server-side game data, accounts, ads or payments. The game runs locally in a modern browser.
+▶️ **Play now:** https://cynbabe568.github.io/Game-of-Meow-Cafe/
+
+A cozy cat café management web game — welcome guests, adopt cats, and decorate your shop. Free to play in your browser, no downloads or sign-ups, in 4 languages （简体中文 / English / 日本語 / Français). No accounts, ads or payments; your save stays in your browser.
 
 ## Start on a computer
 
@@ -23,7 +25,7 @@ npm run build
 npm run preview -- --host 0.0.0.0
 ```
 
-Open Vite's **Network** address on a phone connected to the same Wi-Fi. Keep the computer awake. Anyone who can reach that port can play while the server runs, so stop it with Ctrl+C when done. Keep it off the public internet. Friends with private repository access can also run their own copies.
+Open Vite's **Network** address on a phone connected to the same Wi-Fi. Keep the computer awake. Anyone who can reach that port can play while the server runs, so stop it with Ctrl+C when done. Anyone can also run their own copy from this repository.
 
 ## First shift
 
@@ -34,7 +36,7 @@ Open Vite's **Network** address on a phone connected to the same Wi-Fi. Keep the
 5. Buy a furnishing and drag it around the room. Each item can be purchased once. Leave space around characters to make dragging easier. Try a plant for extra tips or the piano for double experience.
 6. A day lasts five minutes of visible play. Noon brings quicker arrivals, afternoons favor desserts and evenings favor special visitors. Cats nap at night. There are no deadlines or daily chores.
 
-## Saves and playtest checks
+## Saves and checks
 
 The browser automatically saves purchases, orders, coins, affection, room layout, clock and language in localStorage under `meow-cafe-v1`. Refresh to check persistence. Saves are separate per device, browser profile and origin (including port). Private browsing or clearing site data can erase progress. Use a fresh browser profile for another first-launch test. Avoid simultaneous tabs for the same save.
 
@@ -53,7 +55,7 @@ Phaser 3 renders the moving characters and furniture. TypeScript in main.ts hand
 
 This version serves one guest and one dish at a time. Level 3 is the last feature unlock. Later ideas include weather, more cat stories and events, outfits and photos, themes, staff, offline income and café expansions.
 
-## Animation playtest
+## Animation notes
 
 See [the character guide](characters/README.md). Watch one 18-second cat cycle, then pet or feed a cat. Guests enter from the right, wait for an order, sit for 4.5 seconds of visible café time after service and leave to the right. Opening a menu pauses the meal. Check French labels and the counter in portrait at 320 and 390 pixels wide.
 
